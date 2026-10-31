@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from app.core.config import Settings, get_settings
+from app.core.security import require_role
 from app.rag.chunker import chunk_document
 from app.rag.embedder import DummyEmbedder, Embedder, VertexAIEmbedder
 from app.rag.index_store import IndexStore
@@ -75,7 +76,7 @@ def get_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
     return DummyEmbedder()
 
 
-@router.post("/documents/upload", response_model=DocumentUploadResponse)
+@router.post("/documents/upload", response_model=DocumentUploadResponse, dependencies=[Depends(require_role("uploader"))])
 async def upload_document(
     file: UploadFile = File(...),
     storage_service: StorageService = Depends(get_storage_service),
@@ -145,7 +146,11 @@ def get_document(
     return DocumentRecord(**record)
 
 
-@router.post("/documents/{document_id}/index", response_model=DocumentIndexResponse)
+@router.post(
+    "/documents/{document_id}/index",
+    response_model=DocumentIndexResponse,
+    dependencies=[Depends(require_role("uploader"))],
+)
 def index_document(
     document_id: str,
     firestore_service: FirestoreService = Depends(get_firestore_service),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,12 @@ class Settings(BaseSettings):
     gemini_model_name: str | None = Field(default=None, alias="GEMINI_MODEL_NAME")
     embedding_model_name: str | None = Field(default=None, alias="EMBEDDING_MODEL_NAME")
 
+    # keycloak: every /api/v1 route needs a bearer token from this realm. disabled: local/test only (refused elsewhere)
+    auth_mode: Literal["keycloak", "disabled"] = Field(default="keycloak", alias="AUTH_MODE")
+    keycloak_issuer: str | None = Field(default=None, alias="KEYCLOAK_ISSUER")
+    keycloak_audience: str | None = Field(default=None, alias="KEYCLOAK_AUDIENCE")
+    keycloak_jwks_url: str | None = Field(default=None, alias="KEYCLOAK_JWKS_URL")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -60,6 +67,13 @@ class Settings(BaseSettings):
         if not self.embedding_model_name:
             missing.append("EMBEDDING_MODEL_NAME")
         return missing
+
+    @property
+    def effective_jwks_url(self) -> str | None:
+        """JWKS endpoint; differs from the issuer when the API reaches Keycloak by an internal hostname."""
+        if self.keycloak_jwks_url:
+            return self.keycloak_jwks_url
+        return f"{self.keycloak_issuer.rstrip('/')}/protocol/openid-connect/certs" if self.keycloak_issuer else None
 
     @property
     def is_ready(self) -> bool:

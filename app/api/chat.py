@@ -10,6 +10,7 @@ from app.agents.dependencies import WorkflowDependencies
 from app.agents.graph import run_workflow
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
+from app.core.security import Principal, authorize_session, get_current_principal
 from app.mcp_server.tools.design_condition_tool import DesignConditionTool
 from app.mcp_server.tools.policy_search_tool import PolicySearchTool
 from app.mcp_server.tools.product_recommend_tool import ProductRecommendTool
@@ -118,8 +119,10 @@ def get_workflow_dependencies(
 def chat(
     request: ChatRequest,
     workflow_dependencies: WorkflowDependencies = Depends(get_workflow_dependencies),
+    principal: Principal = Depends(get_current_principal),
 ) -> ChatResponse:
     """Answer a question using the LangGraph-style workflow agent."""
+    authorize_session(workflow_dependencies.firestore_service, request.session_id, principal, claim=True)
     resolved_scope = resolve_document_scope(
         session_id=request.session_id,
         firestore_service=workflow_dependencies.firestore_service,
