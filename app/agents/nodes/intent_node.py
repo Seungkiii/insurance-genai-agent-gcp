@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.agents.state import AgentState, IntentType
+from app.rag.search_profiles import classify_search_profile
 
 
 def run_intent_node(state: AgentState) -> AgentState:
@@ -43,5 +44,8 @@ def classify_intent(query: str, *, document_ids: list[str] | None = None) -> Int
     if any(token in query for token in ("요약", "정리", "한눈에")):
         return "summary"
     if asks_policy_detail:
+        return "policy_qa"
+    # "유사암 진단비는 얼마야?"처럼 위 단어가 없어도 보험 용어가 잡히면 템플릿 답 대신 문서 검색으로 보낸다
+    if classify_search_profile(query).name != "general_policy_qa":
         return "policy_qa"
     return "general"

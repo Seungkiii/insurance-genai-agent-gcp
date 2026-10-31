@@ -67,10 +67,28 @@ def classify_document_type(text: str, file_name: str) -> DocumentType:
     return "unknown"
 
 
+# 헤딩이 이 이름과 정확히 같으면 본문 키워드보다 헤딩을 따른다.
+# ("보험료" 절 본문에 "납입기간"이 있다고 eligibility 가 되던 오분류 방지. 상품마다 갈리는 "보장내용"은 넣지 않는다)
+EXACT_TITLE_SECTIONS: dict[str, NormalizedSection] = {
+    "상품개요": "product_overview",
+    "보험가입자격요건": "eligibility",
+    "지급제한사항": "exclusions",
+    "보험료": "premium",
+    "해약환급금": "refund",
+    "청구서류": "claim",
+    "특약": "rider",
+    "사망보험금": "death_benefit",
+    "연금지급형태": "annuity_payment",
+}
+
+
 def normalize_section(section_title: str, content: str) -> NormalizedSection:
     """Normalize raw section names into a common insurance retrieval taxonomy."""
     title = _normalize_space(section_title)
     body = _normalize_space(content)
+    exact = EXACT_TITLE_SECTIONS.get(re.sub(r"\s+", "", title))
+    if exact:
+        return exact
     compact = re.sub(r"\s+", "", f"{title} {body}")
     title_compact = re.sub(r"\s+", "", title)
     body_compact = re.sub(r"\s+", "", body)

@@ -27,3 +27,11 @@ def test_product_comparison_intent() -> None:
 
 def test_design_modification_intent() -> None:
     assert classify_intent("방금 추천 설계에서 입원 보장을 추가해줘", document_ids=["doc-1"]) == "design_modification"
+
+
+def test_insurance_term_without_policy_word_goes_to_policy_qa() -> None:
+    assert classify_intent("유사암 진단비는 얼마야?", document_ids=[]) == "policy_qa"
+
+
+def test_small_talk_stays_general() -> None:
+    assert classify_intent("안녕하세요", document_ids=[]) == "general"
