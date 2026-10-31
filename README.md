@@ -235,8 +235,8 @@ Base path: `/api/v1`
 - `/api/v1/*` 는 Keycloak 이 발급한 Bearer 토큰이 필요합니다. 서명은 RS256 으로 고정하고, `iss`·`aud`·`exp` 를 검증합니다. `/health`·`/demo`·`/static` 만 공개입니다.
 - 세션은 처음 쓰는 사용자(토큰 `sub`)의 것이 됩니다. 남의 세션이나 주인 없는 세션은 존재하지 않는 세션과 같은 404 로 답합니다.
 - 역할: 문서 업로드·인덱싱은 `uploader`, `/api/v1/admin/*` 은 `admin`.
-- 데모 화면은 public client + PKCE(S256)로 로그인합니다. 브라우저에 client secret 이 없습니다.
-- `AUTH_MODE=disabled` 는 `ENVIRONMENT=local|test` 에서만 허용되고, 그 밖에서는 앱이 기동하지 않습니다.
+- 데모 화면은 public client + PKCE(S256)로 로그인합니다. 브라우저에 client secret 이 없고, 토큰은 메모리에만 둡니다(새로고침 시 Keycloak SSO 로 재발급). `/demo` 는 CSP(script-src 'self')로 응답합니다.
+- `AUTH_MODE=disabled` 는 `ENVIRONMENT` 를 local 또는 test 로 **명시**했을 때만 허용되고, 그 밖에서는 앱이 기동하지 않습니다.
 
 로컬 실행 (Keycloak 26.8.0, dev 모드, 127.0.0.1 바인딩):
 
@@ -247,7 +247,7 @@ AUTH_MODE=keycloak KEYCLOAK_ISSUER=http://localhost:8180/realms/insurance KEYCLO
   uvicorn app.main:app --port 8080                          # http://localhost:8080/demo
 ```
 
-데모 사용자: `alice`(역할 없음), `uploader`(uploader), `manager`(uploader·admin). 비밀번호는 위 `DEMO_USER_PASSWORD`. `insurance-dev-cli` 클라이언트(password grant)는 로컬 스크립트 테스트 전용입니다.
+데모 사용자: `alice`(역할 없음), `uploader`(uploader), `manager`(uploader·admin). 비밀번호는 위 `DEMO_USER_PASSWORD`. `insurance-dev-cli` 클라이언트(password grant)는 로컬 스크립트 테스트 전용이고, API 는 기본적으로 `insurance-demo` 가 받은 토큰만 받습니다(`KEYCLOAK_ALLOWED_CLIENTS`).
 
 Cloud Run 에 올릴 때는 Keycloak 을 별도로 호스팅하고(HTTPS), `--allow-unauthenticated` 를 유지하되 앱이 토큰으로 막거나, Cloud Run IAM/IAP 를 앞에 두는 방식 중 하나를 고릅니다. 아직 배포 구성은 바꾸지 않았습니다.
 

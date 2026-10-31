@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     keycloak_audience: str | None = Field(default=None, alias="KEYCLOAK_AUDIENCE")
     keycloak_jwks_url: str | None = Field(default=None, alias="KEYCLOAK_JWKS_URL")
     keycloak_demo_client_id: str = Field(default="insurance-demo", alias="KEYCLOAK_DEMO_CLIENT_ID")
+    # clients (token azp) whose tokens the API accepts; keeps e.g. a local password-grant client out
+    keycloak_allowed_clients: str = Field(default="insurance-demo", alias="KEYCLOAK_ALLOWED_CLIENTS")
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -75,6 +77,11 @@ class Settings(BaseSettings):
         if self.keycloak_jwks_url:
             return self.keycloak_jwks_url
         return f"{self.keycloak_issuer.rstrip('/')}/protocol/openid-connect/certs" if self.keycloak_issuer else None
+
+    @property
+    def allowed_client_ids(self) -> frozenset[str]:
+        """KEYCLOAK_ALLOWED_CLIENTS as a set (comma separated)."""
+        return frozenset(c.strip() for c in self.keycloak_allowed_clients.split(",") if c.strip())
 
     @property
     def is_ready(self) -> bool:

@@ -1,7 +1,6 @@
 // Keycloak login for the demo page: Authorization Code + PKCE with a public client (no secret in the browser).
 // When the API runs with AUTH_MODE=disabled this is a pass-through and the page behaves as before.
 const demoAuth = (() => {
-  const TOKENS_KEY = "insurance-genai-demo-tokens";
   const PENDING_KEY = "insurance-genai-demo-pkce";
   const REFRESH_MARGIN_MS = 30_000;
   let config = { mode: "disabled" };
@@ -13,25 +12,10 @@ const demoAuth = (() => {
   const redirectUri = () => `${window.location.origin}/demo`;
   const endpoint = (name) => `${config.issuer}/protocol/openid-connect/${name}`;
 
+  // Tokens stay in memory: an XSS cannot lift them from storage. A reload re-runs the redirect, and Keycloak's
+  // SSO session answers it without a password prompt.
   function storeTokens(payload) {
     tokens = payload ? { ...payload, expires_at: Date.now() + payload.expires_in * 1000 } : null;
-    try {
-      if (tokens) {
-        sessionStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
-      } else {
-        sessionStorage.removeItem(TOKENS_KEY);
-      }
-    } catch {
-      // storage blocked: tokens live in memory for this page only
-    }
-  }
-
-  function loadTokens() {
-    try {
-      tokens = JSON.parse(sessionStorage.getItem(TOKENS_KEY) || "null");
-    } catch {
-      tokens = null;
-    }
   }
 
   async function login() {
@@ -129,7 +113,6 @@ const demoAuth = (() => {
     if (config.mode !== "keycloak") {
       return;
     }
-    loadTokens();
     await completeLoginRedirect();
     await accessToken();
     const logoutButton = document.getElementById("logoutButton");

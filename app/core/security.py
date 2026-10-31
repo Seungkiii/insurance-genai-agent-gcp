@@ -33,9 +33,11 @@ LOCAL_PRINCIPAL = Principal(sub="local-dev", username="local-dev", roles=frozens
 class TokenVerifier:
     """Validate a Keycloak access token: RS256 signature, issuer, audience, expiry."""
 
-    def __init__(self, issuer: str, audience: str, signing_key_for: Callable[[str], Any]) -> None:
+    def __init__(self, issuer: str, audience: str, signing_key_for: Callable[[str], Any],
+                 allowed_clients: frozenset[str] = frozenset()) -> None:
         self.issuer = issuer
         self.audience = audience
+        self.allowed_clients = allowed_clients
         self._signing_key_for = signing_key_for
 
     def verify(self, token: str) -> Principal:
@@ -50,6 +52,8 @@ class TokenVerifier:
             leeway=30,
             options={"require": ["exp", "iat", "iss", "aud", "sub"]},
         )
+        if self.allowed_clients and claims.get("azp") not in self.allowed_clients:
+            raise jwt.InvalidTokenError("token was issued to a client this API does not accept")
         roles = set(claims.get("realm_access", {}).get("roles", []))
         roles |= set(claims.get("resource_access", {}).get(self.audience, {}).get("roles", []))
         return Principal(sub=claims["sub"], username=claims.get("preferred_username"), roles=frozenset(roles))
@@ -66,7 +70,8 @@ def get_token_verifier(settings: Settings = Depends(get_settings)) -> TokenVerif
         return None
     client = _jwks_client(settings.effective_jwks_url)
     return TokenVerifier(settings.keycloak_issuer, settings.keycloak_audience,
-                         lambda token: client.get_signing_key_from_jwt(token).key)
+                         lambda token: client.get_signing_key_from_jwt(token).key,
+                         allowed_clients=settings.allowed_client_ids)
 
 
 def get_current_principal(
@@ -125,8 +130,9 @@ def authorize_session(firestore_service: Any, session_id: str, principal: Princi
 def check_auth_settings(settings: Settings) -> None:
     """Fail at startup instead of serving an unprotected or unverifiable API."""
     if settings.auth_mode == "disabled":
-        if settings.environment not in ("local", "test"):
-            raise RuntimeError(f"AUTH_MODE=disabled is only allowed for local or test, not {settings.environment!r}.")
+        # ENVIRONMENT defaults to "local", so require it to be set on purpose: a deploy that omits it stays protected
+        if "environment" not in settings.model_fields_set or settings.environment not in ("local", "test"):
+            raise RuntimeError("AUTH_MODE=disabled needs ENVIRONMENT explicitly set to local or test.")
         return
     missing = [name for name, value in (("KEYCLOAK_ISSUER", settings.keycloak_issuer),
                                         ("KEYCLOAK_AUDIENCE", settings.keycloak_audience)) if not value]

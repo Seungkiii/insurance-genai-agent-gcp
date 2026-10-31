@@ -33,7 +33,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": ["http://localhost:8080/demo"],
       "webOrigins": ["+"],
-      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+"},
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:8080/demo"},
       "protocolMappers": [
         {
           "name": "insurance-api-audience",

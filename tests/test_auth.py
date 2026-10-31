@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 import jwt
@@ -29,7 +30,7 @@ OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 def token(sub: str = "user-a", *, roles: tuple[str, ...] = (), key=KEY, **overrides: Any) -> str:
     now = int(time.time())
     claims = {"iss": ISSUER, "aud": AUDIENCE, "sub": sub, "iat": now, "exp": now + 300,
-              "preferred_username": sub, "realm_access": {"roles": list(roles)}}
+              "preferred_username": sub, "azp": "insurance-demo", "realm_access": {"roles": list(roles)}}
     claims.update(overrides)
     return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "test"})
 
@@ -70,7 +71,8 @@ def client() -> tuple[TestClient, SessionStore]:
     settings = Settings(AUTH_MODE="keycloak", KEYCLOAK_ISSUER=ISSUER, KEYCLOAK_AUDIENCE=AUDIENCE)
     public_key = KEY.public_key()
     app.dependency_overrides[get_settings] = lambda: settings
-    app.dependency_overrides[get_token_verifier] = lambda: TokenVerifier(ISSUER, AUDIENCE, lambda _token: public_key)
+    app.dependency_overrides[get_token_verifier] = lambda: TokenVerifier(
+        ISSUER, AUDIENCE, lambda _token: public_key, allowed_clients=frozenset({"insurance-demo"}))
     app.dependency_overrides[get_firestore_service] = lambda: store
     return TestClient(app), store
 
@@ -116,10 +118,11 @@ def test_hs256_with_the_public_key_as_secret_is_rejected(client) -> None:
         token(exp=int(time.time()) - 600, iat=int(time.time()) - 900),
         token(aud="account"),
         token(iss="http://evil.test/realms/insurance"),
+        token(azp="insurance-dev-cli"),
         jwt.encode({"iss": ISSUER, "aud": AUDIENCE, "sub": "user-a", "exp": int(time.time()) + 300}, None, algorithm="none"),
         "not-a-jwt",
     ],
-    ids=["other-key", "expired", "wrong-audience", "wrong-issuer", "alg-none", "garbage"],
+    ids=["other-key", "expired", "wrong-audience", "wrong-issuer", "dev-cli-client", "alg-none", "garbage"],
 )
 def test_invalid_tokens_are_rejected(client, bad: str) -> None:
     http, _ = client
@@ -203,3 +206,42 @@ def test_demo_login_config_in_disabled_mode() -> None:
 
     assert http.get("/demo/auth-config.json").json() == {"mode": "disabled"}
     assert "/static/auth.js" in http.get("/demo").text
+
+
+def test_disabled_auth_needs_an_explicit_local_environment(monkeypatch) -> None:
+    # ENVIRONMENT defaults to "local": a deploy that forgets it must not slip through with auth off
+    import app.main as main
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(AUTH_MODE="disabled"))
+    with pytest.raises(RuntimeError, match="ENVIRONMENT"):
+        main.create_app()
+
+
+def test_demo_page_sends_a_strict_csp(client) -> None:
+    http, _ = client
+
+    csp = http.get("/demo").headers["content-security-policy"]
+
+    assert "script-src 'self'" in csp
+    assert "connect-src 'self' http://keycloak.test" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "unsafe-inline" not in csp
+
+
+def test_demo_keeps_tokens_in_memory_only() -> None:
+    auth_js = (Path(__file__).resolve().parents[1] / "app/static/auth.js").read_text(encoding="utf-8")
+
+    assert "TOKENS_KEY" not in auth_js  # only the short-lived PKCE verifier crosses the redirect in sessionStorage
+
+
+def test_realm_import_is_locked_down() -> None:
+    realm = json.loads((Path(__file__).resolve().parents[1] / "infra/keycloak/insurance-realm.json").read_text())
+    clients = {c["clientId"]: c for c in realm["clients"]}
+    demo = clients["insurance-demo"]
+
+    assert demo["publicClient"] and not demo["directAccessGrantsEnabled"] and not demo["implicitFlowEnabled"]
+    assert demo["attributes"]["pkce.code.challenge.method"] == "S256"
+    assert demo["redirectUris"] == ["http://localhost:8080/demo"]
+    assert demo["attributes"]["post.logout.redirect.uris"] == "http://localhost:8080/demo"
+    assert not any(c.get("directAccessGrantsEnabled") for name, c in clients.items() if name != "insurance-dev-cli")
