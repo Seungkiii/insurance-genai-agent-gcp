@@ -35,3 +35,7 @@ def test_insurance_term_without_policy_word_goes_to_policy_qa() -> None:
 
 def test_small_talk_stays_general() -> None:
     assert classify_intent("안녕하세요", document_ids=[]) == "general"
+
+
+def test_unknown_product_term_goes_to_policy_qa() -> None:
+    assert classify_intent("실란트 하면 얼마 나와?", document_ids=[]) == "policy_qa"

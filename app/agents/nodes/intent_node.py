@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from app.agents.state import AgentState, IntentType
-from app.rag.search_profiles import classify_search_profile
 
 
 def run_intent_node(state: AgentState) -> AgentState:
@@ -13,6 +12,10 @@ def run_intent_node(state: AgentState) -> AgentState:
     updated["intent"] = classify_intent(query, document_ids=state.get("document_ids", []))
     updated["next_action"] = "extract_slots"
     return updated
+
+
+# 잡담·메타 질문. 이것만 general(템플릿 답)로 두고 나머지는 문서 검색으로 보낸다
+SMALL_TALK_TOKENS = ("안녕", "고마", "감사", "누구야", "뭘 할 수", "뭐 할 수", "도움말", "반가")
 
 
 def classify_intent(query: str, *, document_ids: list[str] | None = None) -> IntentType:
@@ -45,7 +48,7 @@ def classify_intent(query: str, *, document_ids: list[str] | None = None) -> Int
         return "summary"
     if asks_policy_detail:
         return "policy_qa"
-    # "유사암 진단비는 얼마야?"처럼 위 단어가 없어도 보험 용어가 잡히면 템플릿 답 대신 문서 검색으로 보낸다
-    if classify_search_profile(query).name != "general_policy_qa":
+    # 보험 단어 목록으로 통과시키면 "실란트·스쿨존"처럼 목록에 없는 상품 용어가 막힌다 → 잡담이 아닐 때는 일단 검색
+    if not any(token in query for token in SMALL_TALK_TOKENS):
         return "policy_qa"
     return "general"
