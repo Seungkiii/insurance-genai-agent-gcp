@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from app.api.chat import get_firestore_service
 from app.schemas.chat_schema import (
+    SESSION_ID_PATTERN,
     SessionDocumentSelectionRequest,
     SessionDocumentSelectionResponse,
     SessionHistoryResponse,
@@ -14,11 +17,13 @@ from app.services.firestore_service import FirestoreService
 
 router = APIRouter()
 
+SessionId = Annotated[str, Path(pattern=SESSION_ID_PATTERN)]
+
 
 @router.get("/sessions/{session_id}", response_model=SessionHistoryResponse)
 @router.get("/sessions/{session_id}/messages", response_model=SessionHistoryResponse)
 def get_session_messages(
-    session_id: str,
+    session_id: SessionId,
     firestore_service: FirestoreService = Depends(get_firestore_service),
 ) -> SessionHistoryResponse:
     """Return ordered session history for the requested session."""
@@ -37,7 +42,7 @@ def get_session_messages(
 
 @router.get("/sessions/{session_id}/documents", response_model=SessionDocumentSelectionResponse)
 def get_session_documents(
-    session_id: str,
+    session_id: SessionId,
     firestore_service: FirestoreService = Depends(get_firestore_service),
 ) -> SessionDocumentSelectionResponse:
     """Return the current session document selection context."""
@@ -52,7 +57,7 @@ def get_session_documents(
 
 @router.put("/sessions/{session_id}/documents", response_model=SessionDocumentSelectionResponse)
 def update_session_documents(
-    session_id: str,
+    session_id: SessionId,
     request: SessionDocumentSelectionRequest,
     firestore_service: FirestoreService = Depends(get_firestore_service),
 ) -> SessionDocumentSelectionResponse:

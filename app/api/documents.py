@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import logging
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 from collections import Counter
@@ -27,7 +28,15 @@ from app.services.firestore_service import FirestoreService, GCPFirestoreService
 from app.services.gcp_storage_service import GCPStorageService, StorageService
 from app.services.vertex_ai_service import VertexAIEmbeddingService
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+
+def safe_file_name(file_name: str) -> str:
+    """Reduce a client-supplied file name to its last path component, so it can never leave a directory."""
+    name = PurePosixPath(file_name.replace("\\", "/")).name
+    return name if name not in ("", ".", "..") else "document.pdf"
 
 
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
@@ -80,14 +89,14 @@ async def upload_document(
         )
 
     document_id = str(uuid4())
+    file_name_only = safe_file_name(file.filename)
     content = await file.read()
     gcs_uri = storage_service.upload_document(
         document_id=document_id,
-        file_name=file.filename,
+        file_name=file_name_only,
         content=content,
         content_type=file.content_type or "application/pdf",
     )
-    file_name_only = file.filename or ""
     record = firestore_service.create_document(
         document_id=document_id,
         file_name=file_name_only,
@@ -153,7 +162,7 @@ def index_document(
     try:
         pdf_bytes = storage_service.download_bytes(record["gcs_uri"])
         with TemporaryDirectory() as temp_dir:
-            pdf_path = Path(temp_dir) / record["file_name"]
+            pdf_path = Path(temp_dir) / safe_file_name(record["file_name"])
             pdf_path.write_bytes(pdf_bytes)
 
             parser = PDFDocumentParser()
@@ -191,10 +200,11 @@ def index_document(
             normalized_section_counts=normalized_section_counts,
         )
     except Exception as exc:  # noqa: BLE001
+        logger.exception("document_indexing_failed", extra={"document_id": document_id})
         firestore_service.update_document_status(
             document_id,
             "failed",
-            error_message=str(exc),
+            error_message="indexing_failed",
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

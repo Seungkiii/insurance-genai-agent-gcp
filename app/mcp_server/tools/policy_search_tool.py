@@ -13,6 +13,8 @@ from app.rag.search_profiles import SEARCH_PROFILES, SearchProfile, build_expand
 from app.services.firestore_service import FirestoreService
 from app.services.gcp_storage_service import StorageService
 
+from app.core.exceptions import ToolExecutionError
+
 from .base import BaseTool
 
 
@@ -62,9 +64,9 @@ class PolicySearchTool(BaseTool):
         """Execute metadata-aware policy retrieval."""
         query = str(payload.get("query", "")).strip()
         if not query:
-            raise ValueError("The 'query' field is required.")
+            raise ToolExecutionError("The 'query' field is required.")
         if self.storage_service is None or self.embedder is None or self.firestore_service is None or not self.bucket_name:
-            raise RuntimeError("PolicySearchTool is not configured with storage, embedder, firestore, and bucket_name.")
+            raise ToolExecutionError("PolicySearchTool is not configured with storage, embedder, firestore, and bucket_name.")
 
         top_k = int(payload.get("top_k", 5))
         top_k_per_document = int(payload.get("top_k_per_document", 3))
@@ -78,7 +80,7 @@ class PolicySearchTool(BaseTool):
 
         candidate_documents = self._resolve_documents(requested_document_ids, requested_product_type)
         if not candidate_documents:
-            raise ValueError("No indexed documents matched the requested scope.")
+            raise ToolExecutionError("No indexed documents matched the requested scope.")
 
         product_types = [str(record.get("product_type", "unknown")) for record in candidate_documents]
         search_profiles = (

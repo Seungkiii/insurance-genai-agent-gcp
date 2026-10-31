@@ -1,4 +1,5 @@
 const SESSION_STATE_STORAGE_KEY = "insurance-genai-demo-session-state";
+const SESSION_ID_FORMAT = /^demo-session-[0-9a-f]{32}$/;
 const demoStateUtils = window.DemoStateUtils || {};
 const normalizeSelectedDocumentIds =
   demoStateUtils.normalizeSelectedDocumentIds || ((input) => (Array.isArray(input) ? input : []));
@@ -63,7 +64,8 @@ async function initialize() {
 
 function restoreSessionState() {
   const stored = readStoredSessionState();
-  state.sessionId = stored.session_id || createSessionId();
+  // timestamp ids from older builds were guessable; anyone holding a session id can read that session
+  state.sessionId = SESSION_ID_FORMAT.test(stored.session_id || "") ? stored.session_id : createSessionId();
   state.selectedDocumentIds = normalizeSelectedDocumentIds(stored.selectedDocumentIds);
   state.searchScope = stored.searchScope === "selected" ? "selected" : "all";
   persistSessionState();
@@ -748,7 +750,8 @@ function setSubmitting(submitting) {
 }
 
 function createSessionId() {
-  return `demo-session-${Date.now()}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `demo-session-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function scrollToLatest() {
