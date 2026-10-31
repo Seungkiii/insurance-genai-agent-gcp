@@ -230,13 +230,33 @@ Base path: `/api/v1`
 - 모든 샘플 데이터는 synthetic sample 기준
 - 민감 연동은 코드 구조상 분리하고, 실제 값은 저장소에 두지 않음
 
+### 인증과 권한 (Keycloak)
+
+- `/api/v1/*` 는 Keycloak 이 발급한 Bearer 토큰이 필요합니다. 서명은 RS256 으로 고정하고, `iss`·`aud`·`exp` 를 검증합니다. `/health`·`/demo`·`/static` 만 공개입니다.
+- 세션은 처음 쓰는 사용자(토큰 `sub`)의 것이 됩니다. 남의 세션이나 주인 없는 세션은 존재하지 않는 세션과 같은 404 로 답합니다.
+- 역할: 문서 업로드·인덱싱은 `uploader`, `/api/v1/admin/*` 은 `admin`.
+- 데모 화면은 public client + PKCE(S256)로 로그인합니다. 브라우저에 client secret 이 없습니다.
+- `AUTH_MODE=disabled` 는 `ENVIRONMENT=local|test` 에서만 허용되고, 그 밖에서는 앱이 기동하지 않습니다.
+
+로컬 실행 (Keycloak 26.8.0, dev 모드, 127.0.0.1 바인딩):
+
+```bash
+export KC_BOOTSTRAP_ADMIN_PASSWORD=<직접 입력> DEMO_USER_PASSWORD=<직접 입력>
+docker compose -f docker-compose.keycloak.yml up -d       # realm: infra/keycloak/insurance-realm.json
+AUTH_MODE=keycloak KEYCLOAK_ISSUER=http://localhost:8180/realms/insurance KEYCLOAK_AUDIENCE=insurance-api \
+  uvicorn app.main:app --port 8080                          # http://localhost:8080/demo
+```
+
+데모 사용자: `alice`(역할 없음), `uploader`(uploader), `manager`(uploader·admin). 비밀번호는 위 `DEMO_USER_PASSWORD`. `insurance-dev-cli` 클라이언트(password grant)는 로컬 스크립트 테스트 전용입니다.
+
+Cloud Run 에 올릴 때는 Keycloak 을 별도로 호스팅하고(HTTPS), `--allow-unauthenticated` 를 유지하되 앱이 토큰으로 막거나, Cloud Run IAM/IAP 를 앞에 두는 방식 중 하나를 고릅니다. 아직 배포 구성은 바꾸지 않았습니다.
+
 운영 수준으로 확장하려면 아래 항목이 추가로 필요합니다.
 
 - IAM 및 서비스 계정 권한 설계
 - Secret Manager 기반 비밀값 관리
 - 감사 로그 및 접근 통제
 - 입력 필터링 / prompt guardrail
-- 역할 기반 권한 관리
 
 ## 12. Cost Strategy
 

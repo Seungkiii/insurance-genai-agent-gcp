@@ -48,6 +48,7 @@ const state = {
 initialize();
 
 async function initialize() {
+  await demoAuth.ready;
   restoreSessionState();
   updateSessionLabel();
   attachEventListeners();
@@ -123,7 +124,7 @@ function attachEventListeners() {
 
 async function loadAvailableDocuments() {
   try {
-    const response = await fetch("/api/v1/documents");
+    const response = await demoAuth.fetch("/api/v1/documents");
     if (!response.ok) {
       throw new Error(await safeReadError(response));
     }
@@ -137,7 +138,7 @@ async function loadAvailableDocuments() {
 
 async function loadSessionDocumentSelection() {
   try {
-    const response = await fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`);
+    const response = await demoAuth.fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`);
     if (!response.ok) {
       throw new Error(await safeReadError(response));
     }
@@ -159,7 +160,16 @@ async function loadSessionMessages() {
   hideError();
 
   try {
-    const response = await fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/messages`);
+    const response = await demoAuth.fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/messages`);
+    if (response.status === 404) {
+      // the stored session belongs to someone else (another login in this browser): start a fresh one
+      state.sessionId = createSessionId();
+      state.chatMessages = [];
+      persistSessionState();
+      updateSessionLabel();
+      renderMessageHistory();
+      return;
+    }
     if (!response.ok) {
       throw new Error(await safeReadError(response));
     }
@@ -264,7 +274,7 @@ function renderProductList() {
 
 async function persistSessionDocumentSelection() {
   try {
-    const response = await fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`, {
+    const response = await demoAuth.fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -322,7 +332,7 @@ async function submitQuestion() {
       topKPerDocument: Number(topKPerDocumentInput.value || 3),
     });
 
-    const response = await fetch("/api/v1/chat", {
+    const response = await demoAuth.fetch("/api/v1/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

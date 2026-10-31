@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     keycloak_issuer: str | None = Field(default=None, alias="KEYCLOAK_ISSUER")
     keycloak_audience: str | None = Field(default=None, alias="KEYCLOAK_AUDIENCE")
     keycloak_jwks_url: str | None = Field(default=None, alias="KEYCLOAK_JWKS_URL")
+    keycloak_demo_client_id: str = Field(default="insurance-demo", alias="KEYCLOAK_DEMO_CLIENT_ID")
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,0 +1,19 @@
+# Local Keycloak for the demo (dev mode, in-memory DB, realm imported on start).
+#   KC_BOOTSTRAP_ADMIN_PASSWORD=... DEMO_USER_PASSWORD=... docker compose -f docker-compose.keycloak.yml up -d
+# Then run the API with AUTH_MODE=keycloak KEYCLOAK_ISSUER=http://localhost:8180/realms/insurance KEYCLOAK_AUDIENCE=insurance-api
+# Not a deployment: start-dev, plain HTTP, bound to 127.0.0.1.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set DEMO_USER_PASSWORD}
+      # tokens carry this issuer even when another container calls Keycloak by its service name
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro

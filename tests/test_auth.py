@@ -188,3 +188,18 @@ def test_keycloak_mode_needs_issuer_and_audience(monkeypatch) -> None:
     monkeypatch.setattr(main, "get_settings", lambda: Settings(ENVIRONMENT="production", AUTH_MODE="keycloak"))
     with pytest.raises(RuntimeError, match="KEYCLOAK_ISSUER"):
         main.create_app()
+
+
+def test_demo_login_config_is_public_and_secret_free(client) -> None:
+    http, _ = client
+
+    config = http.get("/demo/auth-config.json").json()
+
+    assert config == {"mode": "keycloak", "issuer": ISSUER, "client_id": "insurance-demo"}
+
+
+def test_demo_login_config_in_disabled_mode() -> None:
+    http = TestClient(create_app())  # conftest runs the suite with AUTH_MODE=disabled
+
+    assert http.get("/demo/auth-config.json").json() == {"mode": "disabled"}
+    assert "/static/auth.js" in http.get("/demo").text
