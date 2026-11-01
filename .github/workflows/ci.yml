@@ -1,0 +1,33 @@
+name: ci
+
+# The pipeline lives in ci/ (Dagger); this file only installs the CLI and calls it, so a laptop or an
+# air-gapped runner runs exactly the same checks with `dagger call check`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Dagger CLI (pinned, checksum verified)
+        env:
+          DAGGER_VERSION: v0.21.11
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download "$DAGGER_VERSION" -R dagger/dagger \
+            -p "dagger_${DAGGER_VERSION}_linux_amd64.tar.gz" -p checksums.txt
+          grep "dagger_${DAGGER_VERSION}_linux_amd64.tar.gz" checksums.txt | sha256sum -c
+          tar -xzf "dagger_${DAGGER_VERSION}_linux_amd64.tar.gz" dagger
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Tests, retrieval quality gate, image scan
+        run: dagger call check --progress=plain

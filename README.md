@@ -189,6 +189,29 @@ uvicorn app.main:app --reload
 uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
+### CI와 평가 게이트 (Dagger)
+
+파이프라인은 `ci/`(Dagger 모듈)에 있고, GitHub Actions(`.github/workflows/ci.yml`)는 CLI를 설치해 호출만 합니다. 노트북·GitHub·폐쇄망 러너에서 같은 명령으로 같은 검사가 돕니다.
+
+```bash
+dagger call check            # 단위 테스트 + 검색 품질 게이트 + 이미지 취약점 스캔(병렬)
+dagger call retrieval-gate   # 검색 품질 게이트만
+```
+
+검색 품질 게이트(`eval/retrieval_gate.py`)는 LLM 없이 검색만 잽니다. 합성 상품요약서 세 묶음을 앱 파서·청커로 인덱싱하고, 질문마다 실제 의도→슬롯→`policy_search` 경로를 거쳐 정답 문서가 top-3 에 드는지 봅니다. 한 묶음이라도 `eval/baseline.json` 보다 3%p 넘게 떨어지면 실패합니다.
+
+| 묶음 | 문서 | 질문 | hit@3 기준선 | 왜 있나 |
+| --- | --- | --- | --- | --- |
+| products6 | 6 | 47 | 98% | 상품군당 문서 1개, 기본 동작 |
+| products24 | 24 | 39 | 92% | 같은 상품군 문서가 여럿일 때(과적합 탐지) |
+| independent16 | 16 | 40 | 92% | 검색 설정을 모르는 작성자가 쓴 문서·질문 |
+
+- 회귀 시연: 검색 과적합 수정(질문 원문 임베딩, 메타데이터 가산점 0.3배)을 되돌리면 products24 54%·independent16 72% 로 게이트가 막습니다. products6 은 98% 그대로라 문서 6개짜리 평가만으로는 이 회귀가 보이지 않습니다.
+- 임베딩은 Qwen3-Embedding-0.6B(Q8_0 GGUF, Hugging Face 리비전 고정)를 컨테이너 llama.cpp 서버로 띄우고, 기준선을 잰 파일과 sha256 이 다르면 측정 전에 멈춥니다(모델이 바뀐 것을 품질 회귀로 오인하지 않게). CPU 에서 캐시 없이 약 3분, Ollama(텍스트를 하나씩 처리)는 같은 일에 10분 넘게 걸렸습니다.
+- 기준선은 CI 와 같은 경로(CPU)로 잽니다. 같은 파일이라도 GPU(Metal) 로 재면 products24 가 1문항(95%) 다르게 나오고, 허용치 3%p 가 이 정도 수치 차이를 흡수합니다.
+- 같은 텍스트는 다시 임베딩하지 않습니다(내용 해시 캐시, 다시 돌리면 약 12초). 의도적으로 검색을 바꿨다면 `dagger call baseline export --path=eval/baseline.json` 으로 기준선을 다시 재서 같은 PR 에 커밋합니다.
+- 이미지 스캔은 Trivy 로 고칠 수 있는 HIGH/CRITICAL 취약점이 있으면 실패합니다. 현재 파이썬 의존성(starlette·python-multipart·google-cloud-aiplatform 등)에서 HIGH 13건이 잡혀 실패하는 상태이고, 의존성 업그레이드는 별도 작업입니다.
+
 ## 10. API Specification
 
 Base path: `/api/v1`

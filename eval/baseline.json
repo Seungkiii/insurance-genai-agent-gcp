@@ -1,0 +1,20 @@
+{
+  "tolerance": 0.03,
+  "sets": {
+    "products6": {
+      "questions": 47,
+      "hit_at_3": 0.9787,
+      "precision_at_3": 0.539
+    },
+    "products24": {
+      "questions": 39,
+      "hit_at_3": 0.9231,
+      "precision_at_3": 0.453
+    },
+    "independent16": {
+      "questions": 40,
+      "hit_at_3": 0.925,
+      "precision_at_3": 0.5417
+    }
+  }
+}
