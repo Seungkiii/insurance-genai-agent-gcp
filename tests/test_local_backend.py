@@ -10,6 +10,7 @@ from fastapi import HTTPException
 
 from app.api.chat import get_firestore_service, get_storage_service
 from app.core.config import Settings
+from app.core.exceptions import ModelServiceError
 from app.services.firestore_service import GCPFirestoreService
 from app.services.gcp_storage_service import GCPStorageService
 from app.services.local_backend import (
@@ -75,3 +76,11 @@ def test_local_backend_needs_its_own_settings_not_gcp_ones(tmp_path):
     assert full.is_ready
     assert get_firestore_service(full).claim_session("s1", "alice") == "alice"
     assert get_storage_service(full).upload_jsonl("x.jsonl", []) == "gs://b/x.jsonl"
+
+
+def test_a_model_server_that_fails_is_a_model_service_error():
+    down = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(504)))
+    with pytest.raises(ModelServiceError):
+        OpenAICompatibleGenerationService("http://e", "gen", down).generate_text("p")
+    with pytest.raises(ModelServiceError):
+        OpenAICompatibleEmbeddingService("http://e", "emb", down).embed_texts(["a"])

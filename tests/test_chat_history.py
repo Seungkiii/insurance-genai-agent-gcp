@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.agents.dependencies import WorkflowDependencies
 from app.api.chat import get_workflow_dependencies
 from app.api.sessions import get_firestore_service
+from app.core.exceptions import ModelServiceError
 from app.main import create_app
 
 
@@ -254,3 +255,33 @@ def test_chat_succeeds_when_firestore_message_persistence_fails() -> None:
     payload = response.json()
     assert payload["session_id"] == "session-history-2"
     assert payload["answer"]
+
+
+class DownGenerator(FakeGenerator):
+    def generate_agent_response(self, **_: Any) -> str:
+        raise ModelServiceError("generation at http://models: ConnectError")
+
+
+def test_chat_answers_503_when_the_model_server_is_down() -> None:
+    firestore_service = MemoryFirestoreService()
+    app = create_app()
+    cited = {"document_name": "a.pdf", "page": 1, "section": "보장내용", "normalized_section": "coverage"}
+    search = FakeTool("policy_search_tool", {
+        "search_profile": "coverage_summary", "product_type": "cancer", "document_type": "product_summary",
+        "normalized_section": ["coverage"], "chunks": [{"content": "암진단비", **cited}], "citations": [cited],
+        "confidence_score": 0.9, "fallback_required": False,
+    })  # with evidence, so the workflow reaches the generator
+    app.dependency_overrides[get_workflow_dependencies] = lambda: WorkflowDependencies(
+        policy_search_tool=search,  # type: ignore[arg-type]
+        product_recommend_tool=FakeTool("product_recommend_tool", {}),  # type: ignore[arg-type]
+        design_condition_tool=FakeTool("design_condition_tool", {}),  # type: ignore[arg-type]
+        answer_generator=DownGenerator(),  # type: ignore[arg-type]
+        firestore_service=firestore_service,  # type: ignore[arg-type]
+    )
+    client = TestClient(app)
+
+    response = client.post("/api/v1/chat", json={"question": "이 상품의 주요 보장 내용은 뭐야?", "session_id": "down-1"})
+
+    assert response.status_code == 503
+    assert "답변 모델" in response.json()["detail"]
+    assert "http://models" not in response.text  # the endpoint stays in the log

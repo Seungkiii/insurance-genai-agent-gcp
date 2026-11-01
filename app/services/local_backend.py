@@ -17,6 +17,8 @@ from uuid import uuid4
 import httpx
 from google.api_core.exceptions import AlreadyExists, NotFound
 
+from app.core.exceptions import ModelServiceError
+
 
 class _Snapshot:
     def __init__(self, data: dict[str, Any] | None) -> None:
@@ -148,8 +150,11 @@ class OpenAICompatibleEmbeddingService:
         self._client = client or httpx.Client(timeout=120)
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        response = self._client.post(f"{self.base_url}/v1/embeddings", json={"model": self.model, "input": texts})
-        response.raise_for_status()
+        try:
+            response = self._client.post(f"{self.base_url}/v1/embeddings", json={"model": self.model, "input": texts})
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ModelServiceError(f"embeddings at {self.base_url}: {exc}") from exc
         rows = sorted(response.json()["data"], key=lambda row: row["index"])
         return [row["embedding"] for row in rows]
 
@@ -162,9 +167,12 @@ class OpenAICompatibleGenerationService:
         self._client = client or httpx.Client(timeout=300)
 
     def generate_text(self, prompt: str) -> str:
-        response = self._client.post(
-            f"{self.base_url}/v1/chat/completions",
-            json={"model": self.model, "messages": [{"role": "user", "content": prompt}]},
-        )
-        response.raise_for_status()
+        try:
+            response = self._client.post(
+                f"{self.base_url}/v1/chat/completions",
+                json={"model": self.model, "messages": [{"role": "user", "content": prompt}]},
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ModelServiceError(f"generation at {self.base_url}: {exc}") from exc
         return response.json()["choices"][0]["message"]["content"]

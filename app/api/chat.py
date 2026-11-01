@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.agents.dependencies import WorkflowDependencies
 from app.agents.graph import run_workflow
 from app.core.config import Settings, get_settings
+from app.core.exceptions import ModelServiceError
 from app.core.logging import get_logger
 from app.core.security import Principal, authorize_session, get_current_principal
 from app.mcp_server.tools.design_condition_tool import DesignConditionTool
@@ -239,29 +240,36 @@ def chat(
             extra={"session_id": request.session_id, "error": str(exc)},
         )
 
-    result = run_workflow(
-        {
-            "session_id": request.session_id,
-            "user_query": request.question,
-            "raw_request_document_ids": request.document_ids or [],
-            "document_ids": resolved_scope.document_ids,
-            "selected_document_ids": resolved_scope.selected_document_ids,
-            "selected_product_names": resolved_scope.selected_product_names,
-            "search_scope": resolved_scope.search_scope,
-            "search_scope_label": resolved_scope.search_scope_label,
-            "resolved_document_ids": resolved_scope.document_ids,
-            "resolved_document_names": resolved_scope.selected_product_names,
-            "invalid_document_ids": resolved_scope.invalid_document_ids,
-            "product_type_hint": _infer_product_type_hint(
-                workflow_dependencies.firestore_service,
-                resolved_scope.document_ids,
-            ),
-            "top_k": request.top_k if request.top_k is not None else 5,
-            "top_k_per_document": request.top_k_per_document if request.top_k_per_document is not None else 3,
-            "started_at": time.perf_counter(),
-        },
-        workflow_dependencies,
-    )
+    try:
+        result = run_workflow(
+            {
+                "session_id": request.session_id,
+                "user_query": request.question,
+                "raw_request_document_ids": request.document_ids or [],
+                "document_ids": resolved_scope.document_ids,
+                "selected_document_ids": resolved_scope.selected_document_ids,
+                "selected_product_names": resolved_scope.selected_product_names,
+                "search_scope": resolved_scope.search_scope,
+                "search_scope_label": resolved_scope.search_scope_label,
+                "resolved_document_ids": resolved_scope.document_ids,
+                "resolved_document_names": resolved_scope.selected_product_names,
+                "invalid_document_ids": resolved_scope.invalid_document_ids,
+                "product_type_hint": _infer_product_type_hint(
+                    workflow_dependencies.firestore_service,
+                    resolved_scope.document_ids,
+                ),
+                "top_k": request.top_k if request.top_k is not None else 5,
+                "top_k_per_document": request.top_k_per_document if request.top_k_per_document is not None else 3,
+                "started_at": time.perf_counter(),
+            },
+            workflow_dependencies,
+        )
+    except ModelServiceError as exc:  # a model server down: say so instead of an unhandled 500
+        logger.warning("chat_model_unavailable", extra={"session_id": request.session_id, "error": str(exc)})
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="답변 모델에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        ) from exc
     if resolved_scope.invalid_document_ids or request.document_ids or request.search_scope:
         result.setdefault("tool_trace", [])
         result["tool_trace"].append(
