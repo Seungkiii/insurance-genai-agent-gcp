@@ -39,7 +39,7 @@ EMBED_SHA256 = "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439
 
 
 def run(*cmd: str, **kw) -> str:
-    return subprocess.run(cmd, check=True, text=True, capture_output=True, **kw).stdout
+    return subprocess.run(cmd, check=True, text=True, stdout=subprocess.PIPE, **kw).stdout  # stderr to the terminal
 
 
 def fetch(url: str, sha256: str) -> None:
@@ -115,7 +115,8 @@ def gomod(ca: Path | None) -> None:
             "https://github.com/dagger/dagger.git", str(src))
         run("git", "-C", str(src), "sparse-checkout", "set", "sdk/python/runtime")
     work = src / "sdk/python/runtime"
-    run("dagger", "develop", cwd=work)  # needs the dagger CLI and an engine at DAGGER
+    # needs the dagger CLI and an internet-facing engine at DAGGER (behind a TLS proxy: one that trusts its root)
+    run("dagger", "develop", cwd=work)
     trust = "cp /ca.pem /usr/local/share/ca-certificates/extra.crt && update-ca-certificates >/dev/null && " if ca else ""
     cmd = ["docker", "run", "--rm", "-v", f"{work}:/w", "-w", "/w", "-e", "GOPATH=/w/gopath", "-e", "GOFLAGS=-modcacherw"]
     if ca:
