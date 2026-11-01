@@ -98,7 +98,7 @@ const demoAuth = (() => {
   }
 
   function logout() {
-    const idToken = tokens?.id_token;
+    const idToken = tokens?.id_token; // secret-scan: allow (in-memory reference, not a literal)
     storeTokens(null);
     const params = new URLSearchParams({ client_id: config.client_id, post_logout_redirect_uri: redirectUri() });
     if (idToken) {
