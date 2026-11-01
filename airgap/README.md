@@ -31,6 +31,8 @@ python3 airgap/preflight.py                                      # 반입 전: �
 ./airgap/import.sh                                               # 반입: 체크섬 확인 → 미러 복사 → 레지스트리 push → 사이트 점검
 ```
 
+호스트에서 사이트로 붙을 땐 `localhost` 대신 `127.0.0.1` 을 쓴다. bastion 은 IPv4 에만 열려 있어, 맥에서 다른 프로그램이 IPv6 의 같은 포트를 쓰면 `localhost`(::1 우선)가 그쪽으로 간다(3000 에서 실제로 겪음).
+
 그다음 레포를 사이트 Forgejo 에 push 하면 `.forgejo/workflows/ci.yml` 이 돈다(`.github/` 와 같은 검사, 다른 점은 작업 이미지·엔진·Trivy DB 가 안쪽 것이라는 것뿐).
 
 ## 왜 공개 이름인가
