@@ -55,6 +55,9 @@ class InsuranceCi:
             .with_file("/models/embed.gguf", dag.http(EMBED_GGUF))
             .with_exec(["sh", "-c", f"echo '{EMBED_SHA256}  /models/embed.gguf' | sha256sum -c --quiet"
                                     " || { echo 'embedding model file differs from the baseline' >&2; exit 1; }"])
+            # the image's healthcheck has no retries, so a busy runner failed it with 503 while the model was still loading
+            .with_docker_healthcheck(["curl", "-f", "http://localhost:8080/health"], interval="2s", timeout="3s",
+                                     start_period="10s", retries=90)
             .with_exposed_port(8080)
             .as_service(args=["/app/llama-server", "-m", "/models/embed.gguf", "--embedding", "--pooling", "last",
                               "-c", "8192", "-b", "2048", "-ub", "2048", "--parallel", "4", "--host", "0.0.0.0", "--port", "8080"])

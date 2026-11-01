@@ -210,7 +210,7 @@ dagger call retrieval-gate   # 검색 품질 게이트만
 - 임베딩은 Qwen3-Embedding-0.6B(Q8_0 GGUF, Hugging Face 리비전 고정)를 컨테이너 llama.cpp 서버로 띄우고, 기준선을 잰 파일과 sha256 이 다르면 측정 전에 멈춥니다(모델이 바뀐 것을 품질 회귀로 오인하지 않게). CPU 에서 캐시 없이 약 3분, Ollama(텍스트를 하나씩 처리)는 같은 일에 10분 넘게 걸렸습니다.
 - 기준선은 CI 와 같은 경로(CPU)로 잽니다. 같은 파일이라도 GPU(Metal) 로 재면 products24 가 1문항(95%) 다르게 나오고, 허용치 3%p 가 이 정도 수치 차이를 흡수합니다.
 - 같은 텍스트는 다시 임베딩하지 않습니다(내용 해시 캐시, 다시 돌리면 약 12초). 의도적으로 검색을 바꿨다면 `dagger call baseline export --path=eval/baseline.json` 으로 기준선을 다시 재서 같은 PR 에 커밋합니다.
-- 이미지 스캔은 Trivy 로 고칠 수 있는 HIGH/CRITICAL 취약점이 있으면 실패합니다. 현재 파이썬 의존성(starlette·python-multipart·google-cloud-aiplatform 등)에서 HIGH 13건이 잡혀 실패하는 상태이고, 의존성 업그레이드는 별도 작업입니다.
+- 이미지 스캔은 Trivy 로 고칠 수 있는 HIGH/CRITICAL 취약점이 있으면 실패합니다. 처음 붙였을 때 HIGH 13건(starlette·python-multipart·google-cloud-aiplatform, 그리고 런타임에 남은 pip 가 품은 urllib3·msgpack·setuptools)이 잡혔고, 의존성 업그레이드와 멀티스테이지 빌드(실행 이미지에서 pip·컴파일러 제거, 251MB → 128MB)로 0건이 됐습니다.
 
 ## 10. API Specification
 
