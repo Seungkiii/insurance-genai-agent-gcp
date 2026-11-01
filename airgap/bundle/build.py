@@ -120,7 +120,8 @@ def gomod(ca: Path | None) -> None:
     cmd = ["docker", "run", "--rm", "-v", f"{work}:/w", "-w", "/w", "-e", "GOPATH=/w/gopath", "-e", "GOFLAGS=-modcacherw"]
     if ca:
         cmd += ["-v", f"{ca}:/ca.pem:ro"]
-    run(*cmd, GO_IMAGE, "sh", "-c", trust + f"go mod download && go get dagger.io/dagger@{GO_SDK_COMMIT} && go mod download")
+    # same post-commands as the codegen; its `go mod tidy` also wants the test dependencies of every dependency
+    run(*cmd, GO_IMAGE, "sh", "-c", trust + f"go mod download && go get dagger.io/dagger@{GO_SDK_COMMIT} && go mod tidy && go mod download")
     dest = MIRROR / "proxy.golang.org"
     shutil.rmtree(dest, ignore_errors=True)
     shutil.copytree(work / "gopath/pkg/mod/cache/download", dest)  # this directory is already a GOPROXY file layout
