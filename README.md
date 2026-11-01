@@ -227,6 +227,18 @@ curl 127.0.0.1:8080/ready
 - 한 프로세스가 파일 하나에 기록하므로 레플리카를 늘리면 기록이 나뉩니다. 여러 개로 띄우려면 저장소를 DB 로 바꿔야 합니다
 - 0.5B 채팅 모델은 배관 확인용입니다. 답 품질은 모델에 달려 있습니다
 
+### 릴리스: 카나리 → 점검 → 승격 → 실패 시 되돌림 (kind)
+
+```bash
+EMBED_GGUF=... CHAT_GGUF=... ./deploy/kind/up.sh   # 한 번: 클러스터·모델 서버·현재 커밋을 stable 로
+./deploy/kind/canary.sh                             # 릴리스할 때마다
+```
+
+`canary.sh` 순서: `dagger call check`(테스트·검색 게이트·스캔) → 새 이미지 파드 1개를 카나리로(사용자 Service 에 stable 2 : canary 1 로 섞임) → 카나리에만 `deploy/smoke.py`(업로드 → 인덱싱 → 근거 있는 답 → 세션 기록) → 통과하면 stable 이미지 교체 → stable 에 다시 점검 → 실패면 `rollout undo`. 카나리가 떨어지면 stable 은 손대지 않고 카나리만 지웁니다.
+
+- 점검은 근거 부족 정형 답(fallback)을 통과로 치지 않습니다. 모델이 돌지 않은 답은 그 빌드에 대해 아무것도 증명하지 않기 때문입니다. 생성 서버를 내리면 3.7초 만에 FAIL 이 납니다
+- 모든 `kubectl` 호출은 `--context kind-insurance` 로 고정해 현재 컨텍스트(실제 클러스터일 수 있음)를 건드리지 않습니다
+
 ## 10. API Specification
 
 Base path: `/api/v1`
