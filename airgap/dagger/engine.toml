@@ -1,11 +1,11 @@
 # Registry mirrors: image references stay as written in ci/ (docker.io/..., ghcr.io/...)
 # and the engine resolves them from the internal registry. Digests must match, so imports copy, not rebuild.
 [registry."docker.io"]
-  mirrors = ["registry:5000"]
+  mirrors = ["registry.site.internal:5000"]
 [registry."ghcr.io"]
-  mirrors = ["registry:5000"]
+  mirrors = ["registry.site.internal:5000"]
 [registry."registry.dagger.io"]
-  mirrors = ["registry:5000"]
-[registry."registry:5000"]
+  mirrors = ["registry.site.internal:5000"]
+[registry."registry.site.internal:5000"]
   http = true
   insecure = true

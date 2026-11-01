@@ -22,4 +22,4 @@ jobs:
       - name: Tests, retrieval quality gate, image scan
         env:
           _EXPERIMENTAL_DAGGER_RUNNER_HOST: tcp://dagger-engine:1234
-        run: cd src && dagger call --trivy-db=registry:5000/aquasecurity/trivy-db:2 check --progress=plain
+        run: cd src && dagger call --trivy-db=registry.site.internal:5000/aquasecurity/trivy-db:2 check --progress=plain

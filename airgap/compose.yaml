@@ -48,7 +48,10 @@ services:
 
   registry:
     image: registry:3.1.2
-    networks: [airgap]
+    networks:
+      airgap:
+        # the engine's DNS for its containers does not forward single-label names, so it uses this one
+        aliases: [registry.site.internal]
     volumes:
       - registry-data:/var/lib/registry
     restart: unless-stopped

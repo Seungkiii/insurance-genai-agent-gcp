@@ -3,7 +3,7 @@ GitHub Actions or an air-gapped runner.
 
   dagger call check                                   # everything CI runs
   dagger call baseline export --path=eval/baseline.json                            # after an intended retrieval change
-  dagger call --trivy-db=registry:5000/aquasecurity/trivy-db:2 check              # air-gapped site (airgap/README.md)
+  dagger call --trivy-db=registry.site.internal:5000/aquasecurity/trivy-db:2 check              # air-gapped site (airgap/README.md)
 """
 import asyncio
 from typing import Annotated
