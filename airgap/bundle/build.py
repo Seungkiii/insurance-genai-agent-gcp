@@ -118,17 +118,19 @@ def gomod(ca: Path | None) -> None:
     # needs the dagger CLI and an internet-facing engine at DAGGER (behind a TLS proxy: one that trusts its root)
     run("dagger", "develop", cwd=work)
     trust = "cp /ca.pem /usr/local/share/ca-certificates/extra.crt && update-ca-certificates >/dev/null && " if ca else ""
-    cmd = ["docker", "run", "--rm", "-v", f"{work}:/w", "-w", "/w", "-e", "GOPATH=/w/gopath", "-e", "GOFLAGS=-modcacherw"]
+    gopath = OUT / "gopath"  # outside the module: inside, the next `dagger develop` uploads it and tidy reads it as packages
+    cmd = ["docker", "run", "--rm", "-v", f"{work}:/w", "-w", "/w", "-v", f"{gopath}:/gopath", "-e", "GOPATH=/gopath",
+           "-e", "GOFLAGS=-modcacherw"]
     if ca:
         cmd += ["-v", f"{ca}:/ca.pem:ro"]
     # same post-commands as the codegen; its `go mod tidy` also wants the test dependencies of every dependency
     run(*cmd, GO_IMAGE, "sh", "-c", trust + f"go mod download && go get dagger.io/dagger@{GO_SDK_COMMIT} && go mod tidy && go mod download")
     dest = MIRROR / "proxy.golang.org"
     shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(work / "gopath/pkg/mod/cache/download", dest)  # this directory is already a GOPROXY file layout
+    shutil.copytree(gopath / "pkg/mod/cache/download", dest)  # this directory is already a GOPROXY file layout
     # checksum DB through the proxy (GOPROXY protocol): signed by sum.golang.org itself, so a static copy still verifies
     sumdb = dest / "sumdb/sum.golang.org"
-    shutil.copy(work / "gopath/pkg/sumdb/sum.golang.org/latest", sumdb / "latest")
+    shutil.copy(gopath / "pkg/sumdb/sum.golang.org/latest", sumdb / "latest")
     (sumdb / "supported").write_text("")
     # `go get mod@<commit>` asks the proxy for <commit>.info; a static mirror only has files named by version
     for info in (dest / "dagger.io/dagger/@v").glob("v*.info"):
