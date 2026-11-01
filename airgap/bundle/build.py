@@ -162,9 +162,13 @@ def images(_a) -> None:
     (OUT / "images").mkdir(parents=True, exist_ok=True)
     for src, every in image_lines():
         dest = OUT / "images" / archive_name(src)
+        if dest.exists():
+            continue
         plat = ["--all"] if every else ["--override-os", "linux", "--override-arch", ARCH]
-        print(f"skopeo copy {src}", flush=True)
-        subprocess.run(["skopeo", "copy", "-q", *plat, f"docker://{src}", f"oci-archive:{dest}"], check=True)
+        pinned = re.sub(r":[^/:@]+@", "@", src)  # skopeo refuses name:tag@digest; the digest is what we want
+        print(f"skopeo copy {pinned}", flush=True)
+        subprocess.run(["skopeo", "copy", "-q", *plat, f"docker://{pinned}", f"oci-archive:{dest}.part"], check=True)
+        dest.with_name(dest.name + ".part").rename(dest)  # a broken copy is not mistaken for a finished one
     subprocess.run(["docker", "build", "-q", "-t", "airgap/ci-tools:1", str(HERE.parent / "ci-tools")], check=True)
     subprocess.run(["docker", "save", "-o", str(OUT / "images/airgap_ci-tools_1.tar"), "airgap/ci-tools:1"], check=True)
 
