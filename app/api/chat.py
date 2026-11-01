@@ -19,6 +19,7 @@ from app.rag.generator import GeminiAnswerGenerator
 from app.rag.search_profiles import classify_search_profile
 from app.schemas.chat_schema import ChatRequest, ChatResponse
 from app.services.document_context_service import resolve_document_scope
+from app.services import local_backend
 from app.services.firestore_service import FirestoreService, GCPFirestoreService
 from app.services.gcp_storage_service import GCPStorageService, StorageService
 from app.services.vertex_ai_service import VertexAIEmbeddingService, VertexAIGenerationService
@@ -29,8 +30,20 @@ logger = get_logger("app.api.chat")
 GUARDRAIL_DISCLAIMER = "보험금 지급 여부는 실제 약관, 심사 기준, 사고 사실관계 확인 이후 최종 판단됩니다."
 
 
+def require_local_settings(settings: Settings) -> None:
+    """BACKEND=local: answer 503 naming what is missing, as the GCP getters do."""
+    if settings.missing_required_settings:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Local backend settings are not configured: {', '.join(settings.missing_required_settings)}",
+        )
+
+
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
     """Return the storage service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPStorageService(settings.gcs_bucket_name or "", client=local_backend.storage_client(settings.local_data_dir))
     if not settings.gcs_bucket_name:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -41,6 +54,9 @@ def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageSe
 
 def get_firestore_service(settings: Settings = Depends(get_settings)) -> FirestoreService:
     """Return the Firestore service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPFirestoreService(database="local", client=local_backend.firestore_client(settings.local_data_dir))
     if not settings.firestore_database:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -51,6 +67,9 @@ def get_firestore_service(settings: Settings = Depends(get_settings)) -> Firesto
 
 def get_query_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
     """Return the query embedding implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return local_backend.OpenAICompatibleEmbeddingService(settings.openai_base_url or "", settings.embedding_model_name or "")
     if not (
         settings.vertex_ai_project_id
         and settings.effective_embedding_location
@@ -71,6 +90,11 @@ def get_query_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
 
 def get_answer_generator(settings: Settings = Depends(get_settings)) -> GeminiAnswerGenerator:
     """Return the Gemini answer generator."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GeminiAnswerGenerator(
+            local_backend.OpenAICompatibleGenerationService(settings.openai_base_url or "", settings.generation_model_name or "")
+        )
     if not (
         settings.vertex_ai_project_id
         and settings.effective_generation_location

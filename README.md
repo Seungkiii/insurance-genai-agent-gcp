@@ -211,6 +211,21 @@ dagger call retrieval-gate   # 검색 품질 게이트만
 - 기준선은 CI 와 같은 경로(CPU)로 잽니다. 같은 파일이라도 GPU(Metal) 로 재면 products24 가 1문항(95%) 다르게 나오고, 허용치 3%p 가 이 정도 수치 차이를 흡수합니다.
 - 같은 텍스트는 다시 임베딩하지 않습니다(내용 해시 캐시, 다시 돌리면 약 12초). 의도적으로 검색을 바꿨다면 `dagger call baseline export --path=eval/baseline.json` 으로 기준선을 다시 재서 같은 PR 에 커밋합니다.
 - 이미지 스캔은 Trivy 로 고칠 수 있는 HIGH/CRITICAL 취약점이 있으면 실패합니다. 처음 붙였을 때 HIGH 13건(starlette·python-multipart·google-cloud-aiplatform, 그리고 런타임에 남은 pip 가 품은 urllib3·msgpack·setuptools)이 잡혔고, 의존성 업그레이드와 멀티스테이지 빌드(실행 이미지에서 pip·컴파일러 제거, 251MB → 128MB)로 0건이 됐습니다.
+- 인터넷 없는 사이트에서 같은 검사를 돌리는 리허설은 [airgap/README.md](airgap/README.md)에 있습니다(Forgejo Actions, 반입 묶음만으로 같은 결과).
+
+### GCP 없이 실행 (BACKEND=local)
+
+`BACKEND=local` 이면 Firestore·Cloud Storage 는 디스크(`LOCAL_DATA_DIR`)에, 임베딩·답변 생성은 OpenAI 호환 엔드포인트(`OPENAI_BASE_URL`: llama.cpp, Ollama, 게이트웨이)로 갑니다. 저장 로직은 GCP 경로와 같은 서비스 클래스를 쓰고 클라이언트만 바꾸므로, 세션 소유권 같은 규칙이 그대로 적용됩니다.
+
+```bash
+EMBED_GGUF=/path/Qwen3-Embedding-0.6B-Q8_0.gguf CHAT_GGUF=/path/qwen2.5-0.5b-instruct.gguf \
+  docker compose -f deploy/local/compose.yaml up -d --build
+curl 127.0.0.1:8080/ready
+```
+
+- 확인한 흐름: PDF 업로드 → 인덱싱(청크 9개, 0.8초) → 질문(의도·검색 프로파일·인용 포함, 약 5초) → 재시작 후에도 문서·세션 기록 유지
+- 한 프로세스가 파일 하나에 기록하므로 레플리카를 늘리면 기록이 나뉩니다. 여러 개로 띄우려면 저장소를 DB 로 바꿔야 합니다
+- 0.5B 채팅 모델은 배관 확인용입니다. 답 품질은 모델에 달려 있습니다
 
 ## 10. API Specification
 

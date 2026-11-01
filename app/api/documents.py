@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
+from app.api.chat import require_local_settings
 from app.core.config import Settings, get_settings
 from app.core.security import require_role
 from app.rag.chunker import chunk_document
@@ -25,6 +26,7 @@ from app.schemas.document_schema import (
     DocumentUploadResponse,
 )
 from app.services.document_context_service import derive_product_name
+from app.services import local_backend
 from app.services.firestore_service import FirestoreService, GCPFirestoreService
 from app.services.gcp_storage_service import GCPStorageService, StorageService
 from app.services.vertex_ai_service import VertexAIEmbeddingService
@@ -42,6 +44,9 @@ def safe_file_name(file_name: str) -> str:
 
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
     """Return the storage service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPStorageService(settings.gcs_bucket_name or "", client=local_backend.storage_client(settings.local_data_dir))
     if not settings.gcs_bucket_name:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -52,6 +57,9 @@ def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageSe
 
 def get_firestore_service(settings: Settings = Depends(get_settings)) -> FirestoreService:
     """Return the Firestore service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPFirestoreService(database="local", client=local_backend.firestore_client(settings.local_data_dir))
     if not settings.firestore_database:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -62,6 +70,9 @@ def get_firestore_service(settings: Settings = Depends(get_settings)) -> Firesto
 
 def get_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
     """Return the embedding implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return local_backend.OpenAICompatibleEmbeddingService(settings.openai_base_url or "", settings.embedding_model_name or "")
     if (
         settings.vertex_ai_project_id
         and settings.effective_embedding_location

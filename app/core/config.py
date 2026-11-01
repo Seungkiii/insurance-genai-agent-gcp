@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     gemini_model_name: str | None = Field(default=None, alias="GEMINI_MODEL_NAME")
     embedding_model_name: str | None = Field(default=None, alias="EMBEDDING_MODEL_NAME")
 
+    # local: Firestore/Cloud Storage on disk and models over an OpenAI-compatible endpoint, no GCP account
+    backend: Literal["gcp", "local"] = Field(default="gcp", alias="BACKEND")
+    local_data_dir: str = Field(default="/tmp/insurance-local", alias="LOCAL_DATA_DIR")
+    openai_base_url: str | None = Field(default=None, alias="OPENAI_BASE_URL")
+    generation_model_name: str | None = Field(default=None, alias="GENERATION_MODEL_NAME")
+
     # keycloak: every /api/v1 route needs a bearer token from this realm. disabled: local/test only (refused elsewhere)
     auth_mode: Literal["keycloak", "disabled"] = Field(default="keycloak", alias="AUTH_MODE")
     keycloak_issuer: str | None = Field(default=None, alias="KEYCLOAK_ISSUER")
@@ -55,6 +61,14 @@ class Settings(BaseSettings):
     def missing_required_settings(self) -> list[str]:
         """Return missing runtime settings required for readiness."""
         missing: list[str] = []
+        if self.backend == "local":
+            required = {
+                "OPENAI_BASE_URL": self.openai_base_url,
+                "GCS_BUCKET_NAME": self.gcs_bucket_name,
+                "EMBEDDING_MODEL_NAME": self.embedding_model_name,
+                "GENERATION_MODEL_NAME": self.generation_model_name,
+            }
+            return [name for name, value in required.items() if not value]
         if not self.vertex_ai_project_id:
             missing.append("VERTEX_AI_PROJECT_ID")
         if not self.effective_embedding_location:
