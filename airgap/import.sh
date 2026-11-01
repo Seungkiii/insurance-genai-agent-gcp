@@ -16,9 +16,10 @@ grep -v '^[[:space:]]*#' bundle/images.txt | while read -r src flag; do
   archive=$(printf '%s' "${src%%@*}" | sed 's/[^A-Za-z0-9._-]\{1,\}/_/g').tar
   dest=${src#*/}       # drop the registry host: the engine mirrors map docker.io/ghcr.io onto this registry
   dest=${dest%%@*}     # push under the tag; with every platform copied the index digest stays the same
-  all=""; [ "${flag:-}" = all ] && all="--all"
+  from="oci-archive:$OUT/images/$archive"; all=""
+  if [ "${flag:-}" = all ]; then from="dir:$OUT/images/${archive%.tar}.dir"; all="--all --preserve-digests"; fi
   echo "push $dest"
-  skopeo copy -q $all --dest-tls-verify=false "oci-archive:$OUT/images/$archive" "docker://$REG/$dest"
+  skopeo copy -q $all --dest-tls-verify=false "$from" "docker://$REG/$dest"
 done
 echo "push airgap/ci-tools:1"
 skopeo copy -q --dest-tls-verify=false "docker-archive:$OUT/images/airgap_ci-tools_1.tar" "docker://$REG/airgap/ci-tools:1"

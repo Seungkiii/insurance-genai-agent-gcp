@@ -161,14 +161,19 @@ def images(_a) -> None:
         sys.exit("skopeo not found (brew install skopeo)")
     (OUT / "images").mkdir(parents=True, exist_ok=True)
     for src, every in image_lines():
-        dest = OUT / "images" / archive_name(src)
+        # digest-pinned: `dir:` keeps the manifest byte for byte. oci-archive converts a Docker manifest list to an OCI
+        # index, which changes the digest the pipeline asks for (docker.io/library/alpine@sha256:beef… did exactly that)
+        dest = OUT / "images" / (archive_name(src).removesuffix(".tar") + ".dir" if every else archive_name(src))
         if dest.exists():
             continue
-        plat = ["--all"] if every else ["--override-os", "linux", "--override-arch", ARCH]
+        part = dest.with_name(dest.name + ".part")
+        shutil.rmtree(part, ignore_errors=True) if every else part.unlink(missing_ok=True)
+        plat = ["--all", "--preserve-digests"] if every else ["--override-os", "linux", "--override-arch", ARCH]
         pinned = re.sub(r":[^/:@]+@", "@", src)  # skopeo refuses name:tag@digest; the digest is what we want
         print(f"skopeo copy {pinned}", flush=True)
-        subprocess.run(["skopeo", "copy", "-q", *plat, f"docker://{pinned}", f"oci-archive:{dest}.part"], check=True)
-        dest.with_name(dest.name + ".part").rename(dest)  # a broken copy is not mistaken for a finished one
+        subprocess.run(["skopeo", "copy", "-q", *plat, f"docker://{pinned}", f"{'dir' if every else 'oci-archive'}:{part}"],
+                       check=True)
+        part.rename(dest)  # a broken copy is not mistaken for a finished one
     subprocess.run(["docker", "build", "-q", "-t", "airgap/ci-tools:1", str(HERE.parent / "ci-tools")], check=True)
     subprocess.run(["docker", "save", "-o", str(OUT / "images/airgap_ci-tools_1.tar"), "airgap/ci-tools:1"], check=True)
 
