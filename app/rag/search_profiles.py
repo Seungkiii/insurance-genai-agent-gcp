@@ -153,7 +153,8 @@ PRODUCT_TYPE_CONTEXT_TERMS: dict[str, list[str]] = {
 
 def classify_search_profile(question: str) -> SearchProfile:
     """Classify a question into an insurance retrieval profile."""
-    normalized = re.sub(r"\s+", "", question)
+    # "보장해?" 안의 "장해"가 상해 규칙에 걸리지 않게 먼저 지운다
+    normalized = re.sub(r"\s+", "", question).replace("보장해", "보장")
 
     rules: tuple[tuple[tuple[str, ...], str], ...] = (
         (("연금", "연금개시", "생존연금"), "pension_payment"),
