@@ -197,11 +197,6 @@ class GcsEmbeddingRetriever:
         )
 
 
-# 메타데이터 가산점 전체에 곱하는 배율. 1.0 이면 섹션 가산점(0.18)이 문서 간 임베딩 차이(0.05 안팎)를 덮어
-# 같은 섹션 이름을 가진 다른 상품 문서가 이긴다. 문서 6종·24종 절제 실험에서 0.3 이 둘 다 유지·개선
-METADATA_BOOST_WEIGHT = 0.3
-
-
 def compute_hybrid_score(
     *,
     chunk: RAGChunk,
@@ -226,8 +221,13 @@ def compute_hybrid_score(
         if chunk.product_type in search_profile.product_type_hints:
             product_type_boost += 0.08
 
-    hybrid_score = embedding_score + METADATA_BOOST_WEIGHT * (
-        section_boost + document_type_boost + product_type_boost + exact_keyword_boost - negative_section_penalty
+    hybrid_score = (
+        embedding_score
+        + section_boost
+        + document_type_boost
+        + product_type_boost
+        + exact_keyword_boost
+        - negative_section_penalty
     )
     return max(0.0, min(0.9999, hybrid_score))
 

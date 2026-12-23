@@ -20,8 +20,7 @@ class MockStorageService:
 class MockEmbedder:
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         text = texts[0]
-        # 검색은 확장어 없이 원 질문으로 임베딩한다 → 질문의 "연금"으로 연금 청크 쪽 벡터를 돌려준다
-        if "연금" in text:
+        if "연금지급형태" in text or "생존연금" in text:
             return [[0.0, 1.0]]
         return [[1.0, 0.0]]
 
