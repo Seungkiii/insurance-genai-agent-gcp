@@ -77,7 +77,7 @@ class InsuranceCi:
 
     @function
     async def retrieval_gate(self, source: Source) -> str:
-        """Retrieval hit@3 on three synthetic corpora, no LLM. Fails if a set drops below eval/baseline.json."""
+        """Retrieval hit@3 on three synthetic corpora, no LLM. Fails if a set loses more than 2 questions against eval/baseline.json."""
         return await self.gate_env(source).stdout()
 
     @function

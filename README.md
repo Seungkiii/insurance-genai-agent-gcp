@@ -198,7 +198,7 @@ dagger call check            # 단위 테스트 + 검색 품질 게이트 + 이�
 dagger call retrieval-gate   # 검색 품질 게이트만
 ```
 
-검색 품질 게이트(`eval/retrieval_gate.py`)는 LLM 없이 검색만 잽니다. 합성 상품요약서 세 묶음을 앱 파서·청커로 인덱싱하고, 질문마다 실제 의도→슬롯→`policy_search` 경로를 거쳐 정답 문서가 top-3 에 드는지 봅니다. 한 묶음이라도 `eval/baseline.json` 보다 3%p 넘게 떨어지면 실패합니다.
+검색 품질 게이트(`eval/retrieval_gate.py`)는 LLM 없이 검색만 잽니다. 합성 상품요약서 세 묶음을 앱 파서·청커로 인덱싱하고, 질문마다 실제 의도→슬롯→`policy_search` 경로를 거쳐 정답 문서가 top-3 에 드는지 봅니다. 한 묶음이라도 맞힌 질문이 `eval/baseline.json` 보다 3개 이상 줄면 실패합니다(2개까지 허용).
 
 | 묶음 | 문서 | 질문 | hit@3 기준선 | 왜 있나 |
 | --- | --- | --- | --- | --- |
@@ -208,7 +208,7 @@ dagger call retrieval-gate   # 검색 품질 게이트만
 
 - 회귀 시연: 검색 과적합 수정(질문 원문 임베딩, 메타데이터 가산점 0.3배)을 되돌리면 products24 54%·independent16 72% 로 게이트가 막습니다. products6 은 98% 그대로라 문서 6개짜리 평가만으로는 이 회귀가 보이지 않습니다.
 - 임베딩은 Qwen3-Embedding-0.6B(Q8_0 GGUF, Hugging Face 리비전 고정)를 컨테이너 llama.cpp 서버로 띄우고, 기준선을 잰 파일과 sha256 이 다르면 측정 전에 멈춥니다(모델이 바뀐 것을 품질 회귀로 오인하지 않게). CPU 에서 캐시 없이 약 3분, Ollama(텍스트를 하나씩 처리)는 같은 일에 10분 넘게 걸렸습니다.
-- 기준선은 CI 와 같은 경로(CPU)로 잽니다. 같은 파일이라도 GPU(Metal) 로 재면 products24 가 1문항(95%) 다르게 나오고, 허용치 3%p 가 이 정도 수치 차이를 흡수합니다.
+- 기준선은 CI 와 같은 경로(CPU)로 잽니다. 같은 파일이라도 GPU(Metal) 로 재면 products24 가 1문항(95%) 다르게 나옵니다. 같은 코드를 GitHub 에서 다시 돌려도 products6 이 1문항(96%·98%) 흔들려서, 허용치를 비율이 아니라 2문항으로 두었습니다. 위 회귀는 16문항·8문항을 잃으므로 그대로 잡힙니다.
 - 같은 텍스트는 다시 임베딩하지 않습니다(내용 해시 캐시, 다시 돌리면 약 12초). 의도적으로 검색을 바꿨다면 `dagger call baseline export --path=eval/baseline.json` 으로 기준선을 다시 재서 같은 PR 에 커밋합니다.
 - 이미지 스캔은 Trivy 로 고칠 수 있는 HIGH/CRITICAL 취약점이 있으면 실패합니다. 처음 붙였을 때 HIGH 13건(starlette·python-multipart·google-cloud-aiplatform, 그리고 런타임에 남은 pip 가 품은 urllib3·msgpack·setuptools)이 잡혔고, 의존성 업그레이드와 멀티스테이지 빌드(실행 이미지에서 pip·컴파일러 제거, 251MB → 128MB)로 0건이 됐습니다.
 - 인터넷 없는 사이트에서 같은 검사를 돌리는 리허설은 [airgap/README.md](airgap/README.md)에 있습니다(Forgejo Actions, 반입 묶음만으로 같은 결과).

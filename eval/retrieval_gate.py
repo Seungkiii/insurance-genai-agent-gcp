@@ -1,4 +1,4 @@
-"""Retrieval quality gate: no LLM, one embedding per new text. Fails (exit 1) when a set drops below its baseline.
+"""Retrieval quality gate: no LLM, one embedding per new text. Fails (exit 1) when a set loses too many questions.
 
 Indexes three synthetic corpora with the app's own parser, chunker and metadata, then runs every question through the
 real intent -> slot -> policy_search path and checks whether the answer document is in the top 3 chunks.
@@ -139,6 +139,12 @@ def score(tool: PolicySearchTool, questions: list[tuple[str, str]]) -> dict:
             "precision_at_3": round(precision / len(questions), 4)}
 
 
+def lost_questions(base: dict, result: dict) -> int:
+    """How many fewer questions hit than at the baseline rate; negative when it got better."""
+    n = result["questions"]
+    return round(base["hit_at_3"] * n) - round(result["hit_at_3"] * n)
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--embedder-url", required=True)
@@ -155,21 +161,22 @@ def main() -> int:
     if a.report:
         a.report.write_text(json.dumps(results, indent=2) + "\n")
     if a.update_baseline:
-        old = json.loads(a.baseline.read_text()) if a.baseline.exists() else {"tolerance": 0.03}
-        a.baseline.write_text(json.dumps({"tolerance": old["tolerance"], "sets": results}, indent=2) + "\n")
+        old = json.loads(a.baseline.read_text()) if a.baseline.exists() else {"tolerance_questions": 2}
+        a.baseline.write_text(json.dumps({"tolerance_questions": old["tolerance_questions"], "sets": results}, indent=2) + "\n")
 
     baseline = json.loads(a.baseline.read_text())
-    tolerance, failed = baseline["tolerance"], []
-    print(f"| set | questions | hit@3 | baseline | precision@3 |  (embedding requests: {embedder.calls})")
-    print("| --- | --- | --- | --- | --- |")
+    tolerance, failed = baseline["tolerance_questions"], []
+    print(f"| set | questions | hit@3 | baseline | lost | precision@3 |  (embedding requests: {embedder.calls})")
+    print("| --- | --- | --- | --- | --- | --- |")
     for name, r in results.items():
-        base = baseline["sets"][name]["hit_at_3"]
-        verdict = "FAIL" if r["hit_at_3"] < base - tolerance else "ok"
+        base = baseline["sets"][name]
+        lost = lost_questions(base, r)
+        verdict = "FAIL" if lost > tolerance else "ok"
         if verdict == "FAIL":
             failed.append(name)
-        print(f"| {name} | {r['questions']} | {r['hit_at_3']:.0%} {verdict} | {base:.0%} | {r['precision_at_3']:.0%} |")
+        print(f"| {name} | {r['questions']} | {r['hit_at_3']:.0%} {verdict} | {base['hit_at_3']:.0%} | {lost} | {r['precision_at_3']:.0%} |")
     if failed:
-        print(f"retrieval gate failed: {', '.join(failed)} dropped more than {tolerance:.0%} below baseline", file=sys.stderr)
+        print(f"retrieval gate failed: {', '.join(failed)} lost more than {tolerance} questions against the baseline", file=sys.stderr)
     return 1 if failed else 0
 
 

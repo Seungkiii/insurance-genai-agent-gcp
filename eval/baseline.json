@@ -1,5 +1,5 @@
 {
-  "tolerance": 0.03,
+  "tolerance_questions": 2,
   "sets": {
     "products6": {
       "questions": 47,
