@@ -1,0 +1,197 @@
+[
+ {
+  "doc": "variable_annuity",
+  "question": "변액연금은 펀드 수익이 나빠도 원금은 지켜줘?",
+  "expected_profile": "pension_payment"
+ },
+ {
+  "doc": "variable_annuity",
+  "question": "펀드 변경 수수료가 있어?",
+  "expected_profile": "premium_cost"
+ },
+ {
+  "doc": "immediate_annuity",
+  "question": "상속연금형은 매달 얼마나 받고 원금은 어떻게 돼?",
+  "expected_profile": "pension_payment"
+ },
+ {
+  "doc": "immediate_annuity",
+  "question": "목돈 넣고 3년 만에 해지하면 손해 봐?",
+  "expected_profile": "surrender_refund"
+ },
+ {
+  "doc": "pension_savings",
+  "question": "연금저축 세액공제는 얼마까지 받아?",
+  "expected_profile": "pension_payment"
+ },
+ {
+  "doc": "pension_savings",
+  "question": "연금저축을 중간에 해지하면 세금 토해내야 해?",
+  "expected_profile": "surrender_refund"
+ },
+ {
+  "doc": "term_life",
+  "question": "정기보험은 만기 때 돌려받는 돈이 있어?",
+  "expected_profile": "surrender_refund"
+ },
+ {
+  "doc": "term_life",
+  "question": "담배 안 피우면 보험료 할인돼?",
+  "expected_profile": "premium_cost"
+ },
+ {
+  "doc": "ceo_term",
+  "question": "법인이 낸 보험료는 비용 처리돼?",
+  "expected_profile": "premium_cost"
+ },
+ {
+  "doc": "ceo_term",
+  "question": "임원이 퇴직하면 이 보험은 어떻게 해?",
+  "expected_profile": "rider_summary"
+ },
+ {
+  "doc": "universal_life",
+  "question": "종신보험료를 잠깐 안 낼 수 있어?",
+  "expected_profile": "premium_cost"
+ },
+ {
+  "doc": "universal_life",
+  "question": "적립금을 중간에 꺼내 쓸 수 있어?",
+  "expected_profile": "surrender_refund"
+ },
+ {
+  "doc": "simple_cancer",
+  "question": "병이 있어도 가입할 수 있는 암보험이야? 뭘 알려야 돼?",
+  "expected_profile": "eligibility"
+ },
+ {
+  "doc": "simple_cancer",
+  "question": "간편심사 암보험 유사암 진단비는 얼마야?",
+  "expected_profile": "cancer_coverage"
+ },
+ {
+  "doc": "recur_cancer",
+  "question": "암이 재발하면 진단비를 또 받아?",
+  "expected_profile": "cancer_coverage"
+ },
+ {
+  "doc": "recur_cancer",
+  "question": "재진단암 청구할 때 뭐가 필요해?",
+  "expected_profile": "claim_document"
+ },
+ {
+  "doc": "targeted_therapy",
+  "question": "표적항암치료비는 몇 번까지 나와?",
+  "expected_profile": "cancer_coverage"
+ },
+ {
+  "doc": "targeted_therapy",
+  "question": "임상시험 중인 약도 보장돼?",
+  "expected_profile": "exclusion_check"
+ },
+ {
+  "doc": "indemnity",
+  "question": "실손 자기부담금은 얼마야?",
+  "expected_profile": "health_coverage"
+ },
+ {
+  "doc": "indemnity",
+  "question": "도수치료는 1년에 몇 번 보상돼?",
+  "expected_profile": "health_coverage"
+ },
+ {
+  "doc": "indemnity",
+  "question": "비급여를 많이 쓰면 보험료가 올라?",
+  "expected_profile": "premium_cost"
+ },
+ {
+  "doc": "dementia_care",
+  "question": "경도치매도 진단비가 나와?",
+  "expected_profile": "health_coverage"
+ },
+ {
+  "doc": "dementia_care",
+  "question": "치매는 가입하고 언제부터 보장돼?",
+  "expected_profile": "exclusion_check"
+ },
+ {
+  "doc": "dementia_care",
+  "question": "부모님이 직접 청구하기 어려우면 어떻게 해?",
+  "expected_profile": "rider_summary"
+ },
+ {
+  "doc": "cardio",
+  "question": "협심증도 보장돼?",
+  "expected_profile": "health_coverage"
+ },
+ {
+  "doc": "cardio",
+  "question": "혈전용해치료를 받으면 얼마 나와?",
+  "expected_profile": "health_coverage"
+ },
+ {
+  "doc": "child",
+  "question": "태아도 가입할 수 있어?",
+  "expected_profile": "eligibility"
+ },
+ {
+  "doc": "child",
+  "question": "아이가 친구 물건을 망가뜨리면 보상돼?",
+  "expected_profile": "coverage_summary"
+ },
+ {
+  "doc": "driver",
+  "question": "스쿨존 사고 벌금도 보상돼?",
+  "expected_profile": "accident_coverage"
+ },
+ {
+  "doc": "driver",
+  "question": "음주운전 사고도 보상돼?",
+  "expected_profile": "exclusion_check"
+ },
+ {
+  "doc": "driver",
+  "question": "형사합의금은 얼마까지 나와?",
+  "expected_profile": "accident_coverage"
+ },
+ {
+  "doc": "travel",
+  "question": "여행 중에 가방을 잃어버렸어. 보상돼?",
+  "expected_profile": "exclusion_check"
+ },
+ {
+  "doc": "travel",
+  "question": "비행기가 지연되면 보상돼?",
+  "expected_profile": "coverage_summary"
+ },
+ {
+  "doc": "golf",
+  "question": "홀인원 하면 얼마 받아?",
+  "expected_profile": "coverage_summary"
+ },
+ {
+  "doc": "golf",
+  "question": "캐디 없이 친 날 홀인원도 돼?",
+  "expected_profile": "exclusion_check"
+ },
+ {
+  "doc": "silver_dental",
+  "question": "틀니는 몇 년마다 보장돼?",
+  "expected_profile": "dental_coverage"
+ },
+ {
+  "doc": "silver_dental",
+  "question": "가입 전에 빠진 이도 임플란트 보장돼?",
+  "expected_profile": "dental_coverage"
+ },
+ {
+  "doc": "ortho_dental",
+  "question": "치아교정도 보장돼?",
+  "expected_profile": "dental_coverage"
+ },
+ {
+  "doc": "ortho_dental",
+  "question": "실란트 하면 얼마 나와?",
+  "expected_profile": "dental_coverage"
+ }
+]

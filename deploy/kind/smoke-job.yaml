@@ -1,0 +1,17 @@
+# deploy/smoke.py against TARGET (a Service URL), run from the image under test. canary.sh fills IMAGE and TARGET.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: smoke, namespace: insurance }
+spec:
+  backoffLimit: 0  # one verdict per release; a retry would hide a flaky build
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: smoke
+          image: IMAGE
+          imagePullPolicy: Never
+          command: ["python", "/smoke/smoke.py", "TARGET"]
+          volumeMounts: [{ name: smoke, mountPath: /smoke }]
+      volumes: [{ name: smoke, configMap: { name: smoke } }]

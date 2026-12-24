@@ -29,3 +29,7 @@ def test_normalize_section_prioritizes_exclusions_when_payment_restrictions_domi
 
 def test_normalize_section_prioritizes_coverage_when_benefit_terms_dominate() -> None:
     assert normalize_section("보험금 지급사유", "급부명 고도재해장해보험금, 지급사유, 장해지급률 80% 이상, 1,000만원 지급금액을 안내합니다.") == "coverage"
+
+
+def test_normalize_section_prefers_exact_heading_over_body_terms() -> None:
+    assert normalize_section("보험료", "납입기간 동안 같은 보험료를 냅니다.") == "premium"

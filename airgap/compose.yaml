@@ -1,0 +1,105 @@
+# Air-gapped rehearsal: everything below sits on an `internal` network with no route out.
+# The host reaches it only through `bastion` (the jump host), the way an import PC reaches a closed site.
+name: airgap
+
+networks:
+  airgap:
+    internal: true
+  edge: {}
+
+volumes:
+  forgejo-data: {}
+  forgejo-conf: {}
+  registry-data: {}
+  runner-data: {}
+  dagger-state: {}
+
+services:
+  bastion:
+    image: nginx:1.30.6-alpine
+    networks: [airgap, edge]
+    ports:
+      - "127.0.0.1:3000:3000"  # Forgejo (web, git)
+      - "127.0.0.1:5000:5000"  # registry: import pushes go here
+      - "127.0.0.1:8081:8081"  # mirror, read-only check from the host
+      - "127.0.0.1:1234:1234"  # dagger engine: run the site's pipeline from the import PC while rehearsing
+    volumes:
+      - ./bastion/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.1-rootless
+    networks: [airgap]
+    environment:
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__DOMAIN: forgejo
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__ROOT_URL: http://forgejo:3000/
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__actions__ENABLED: "true"
+      # `uses:` would otherwise resolve to code.forgejo.org; inside, actions must be imported into this instance
+      FORGEJO__actions__DEFAULT_ACTIONS_URL: http://forgejo:3000
+      FORGEJO__migrations__ALLOW_LOCALNETWORKS: "true"
+    volumes:
+      - forgejo-data:/var/lib/gitea
+      - forgejo-conf:/etc/gitea
+    restart: unless-stopped
+
+  registry:
+    image: registry:3.1.2
+    networks:
+      airgap:
+        # the engine's DNS for its containers does not forward single-label names, so it uses this one
+        aliases: [registry.site.internal]
+    volumes:
+      - registry-data:/var/lib/registry
+    restart: unless-stopped
+
+  mirror:  # package/model mirror, filled from the import bundle (bundle/import.sh)
+    image: nginx:1.30.6-alpine
+    networks:
+      airgap:
+        # tools that cannot be pointed at a mirror (the Dagger Python SDK fetches Go modules from proxy.golang.org,
+        # uv and pip default to PyPI) reach these names, and the mirror answers for them with a site-CA cert
+        aliases: [pypi.org, files.pythonhosted.org, proxy.golang.org, huggingface.co]
+    volumes:
+      - ./data/mirror:/usr/share/nginx/html:ro
+      - ./mirror/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.secrets/tls/mirror.crt:/etc/nginx/tls/mirror.crt:ro
+      - ./.secrets/tls/mirror.key:/etc/nginx/tls/mirror.key:ro
+    restart: unless-stopped
+
+  dagger-engine:  # one shared engine; CI jobs connect over TCP instead of starting their own
+    image: registry.dagger.io/engine:v0.21.11
+    privileged: true
+    networks: [airgap]
+    command: ["--addr", "unix:///run/dagger/engine.sock", "--addr", "tcp://0.0.0.0:1234"]
+    volumes:
+      - dagger-state:/var/lib/dagger
+      - ./dagger/engine.toml:/etc/dagger/engine.toml:ro
+      - ./.secrets/tls/site-ca.crt:/usr/local/share/ca-certificates/site-ca.crt:ro
+    restart: unless-stopped
+
+  dind:  # job containers run here, so a step that reaches for the internet fails like it would on site
+    image: docker:29.9.1-dind
+    privileged: true
+    networks: [airgap]
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    command: ["--host=tcp://0.0.0.0:2375", "--insecure-registry=registry:5000", "--registry-mirror=http://registry:5000"]
+    restart: unless-stopped
+
+  runner:
+    image: data.forgejo.org/forgejo/runner:13.2.1
+    networks: [airgap]
+    depends_on: [forgejo, dind]
+    environment:
+      DOCKER_HOST: tcp://dind:2375
+    volumes:
+      - runner-data:/data
+      - ./runner/config.yaml:/config.yaml:ro
+    working_dir: /data
+    # up.sh writes /data/.runner after registering this runner with Forgejo
+    command: ["sh", "-c", "while [ ! -f /data/.runner ]; do sleep 2; done; exec forgejo-runner daemon --config /config.yaml"]
+    restart: unless-stopped

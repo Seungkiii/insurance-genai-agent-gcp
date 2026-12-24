@@ -7,6 +7,8 @@ from typing import Any
 
 from app.services.firestore_service import FirestoreService
 
+from app.core.exceptions import ToolExecutionError
+
 from .base import BaseTool
 
 
@@ -45,15 +47,15 @@ class DesignConditionTool(BaseTool):
     def execute(self, payload: dict[str, Any], trace_summary: list[str]) -> dict[str, Any]:
         """Load and update the session design state."""
         if self.firestore_service is None:
-            raise RuntimeError("DesignConditionTool is not configured with a Firestore service.")
+            raise ToolExecutionError("DesignConditionTool is not configured with a Firestore service.")
 
         session_id = str(payload.get("session_id", "")).strip()
         if not session_id:
-            raise ValueError("The 'session_id' field is required.")
+            raise ToolExecutionError("The 'session_id' field is required.")
 
         previous_record = self.firestore_service.get_current_design(session_id)
         if previous_record is None:
-            raise ValueError("No current_design was found for the session.")
+            raise ToolExecutionError("No current_design was found for the session.")
 
         previous_design = dict(previous_record.get("current_design", {}))
         updated_design = dict(previous_design)
@@ -75,7 +77,7 @@ class DesignConditionTool(BaseTool):
             trace_summary.append("current_design_saved=true")
         except Exception as exc:  # noqa: BLE001
             trace_summary.append("current_design_saved=false")
-            raise RuntimeError(f"Failed to persist current_design: {exc}") from exc
+            raise ToolExecutionError("Failed to persist current_design.") from exc
 
         return {
             "session_id": session_id,

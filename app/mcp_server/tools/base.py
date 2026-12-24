@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+from app.core.exceptions import AppError
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -50,13 +55,18 @@ class BaseTool(ABC):
             ).to_dict()
         except Exception as exc:  # noqa: BLE001
             latency_ms = int((time.perf_counter() - started_at) * 1000)
+            if isinstance(exc, AppError):
+                error = str(exc)
+            else:  # library/runtime text can carry paths and backend details: log it, do not return it
+                logger.exception("tool_execution_failed", extra={"tool_name": self.name})
+                error = "Tool execution failed."
             return ToolResult(
                 tool_name=self.name,
                 status="error",
                 input=payload,
                 output=None,
                 latency_ms=latency_ms,
-                error=str(exc),
+                error=error,
                 trace_summary=trace_summary,
             ).to_dict()
 

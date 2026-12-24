@@ -1,0 +1,25 @@
+name: ci (air-gapped site)
+
+# Same pipeline as .github/workflows/ci.yml (Forgejo reads this directory instead of .github/ when it exists).
+# Differences are only where the site differs: the job image and the engine come from inside, and Trivy's DB
+# is the internal copy. Nothing here reaches the internet; if a step tries, it fails.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: airgap
+    steps:
+      # not actions/checkout: that is a Node action and would be one more thing to import
+      - name: Fetch the repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git -c http.extraHeader="Authorization: token $TOKEN" clone --depth 1 --branch "${{ github.ref_name }}" \
+            "${{ github.server_url }}/${{ github.repository }}.git" src
+
+      - name: Tests, retrieval quality gate, image scan
+        env:
+          _EXPERIMENTAL_DAGGER_RUNNER_HOST: tcp://dagger-engine:1234
+        run: cd src && dagger call --trivy-db=registry.site.internal:5000/aquasecurity/trivy-db:2 check --progress=plain

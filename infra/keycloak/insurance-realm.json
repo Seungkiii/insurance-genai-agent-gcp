@@ -1,0 +1,96 @@
+{
+  "realm": "insurance",
+  "displayName": "Insurance GenAI Demo (local only)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {"name": "uploader", "description": "Upload and index policy documents"},
+      {"name": "admin", "description": "Admin statistics endpoints"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "insurance-api",
+      "name": "Insurance API (token audience only, no login flows)",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "insurance-demo",
+      "name": "Demo web UI",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/demo"],
+      "webOrigins": ["+"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:8080/demo"},
+      "protocolMappers": [
+        {
+          "name": "insurance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.client.audience": "insurance-api", "access.token.claim": "true", "id.token.claim": "false"}
+        }
+      ]
+    },
+    {
+      "clientId": "insurance-dev-cli",
+      "name": "Local scripted tests only (password grant). Never configure this client outside local.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "insurance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.client.audience": "insurance-api", "access.token.claim": "true", "id.token.claim": "false"}
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@example.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Planner",
+      "credentials": [{"type": "password", "value": "${DEMO_USER_PASSWORD}", "temporary": false}],
+      "realmRoles": []
+    },
+    {
+      "username": "uploader",
+      "enabled": true,
+      "email": "uploader@example.test",
+      "emailVerified": true,
+      "firstName": "Uma",
+      "lastName": "Uploader",
+      "credentials": [{"type": "password", "value": "${DEMO_USER_PASSWORD}", "temporary": false}],
+      "realmRoles": ["uploader"]
+    },
+    {
+      "username": "manager",
+      "enabled": true,
+      "email": "manager@example.test",
+      "emailVerified": true,
+      "firstName": "Max",
+      "lastName": "Manager",
+      "credentials": [{"type": "password", "value": "${DEMO_USER_PASSWORD}", "temporary": false}],
+      "realmRoles": ["uploader", "admin"]
+    }
+  ]
+}

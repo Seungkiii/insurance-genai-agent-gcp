@@ -89,6 +89,9 @@ class FirestoreService(Protocol):
     def get_session_context(self, session_id: str) -> dict[str, Any] | None:
         """Return the session context document when available."""
 
+    def claim_session(self, session_id: str, owner_id: str) -> str | None:
+        """Create the session owned by owner_id unless it already exists; return its owner."""
+
     def update_session_context(
         self,
         session_id: str,
@@ -333,6 +336,20 @@ class GCPFirestoreService:
         if not snapshot.exists:
             return None
         return snapshot.to_dict()
+
+    def claim_session(self, session_id: str, owner_id: str) -> str | None:
+        """Atomically create sessions/{session_id} owned by owner_id; an existing session keeps its owner."""
+        from google.api_core.exceptions import AlreadyExists
+
+        client = self._client or self._create_client()
+        session_ref = client.collection(self.session_collection_name).document(session_id)
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            session_ref.create({"session_id": session_id, "owner_id": owner_id, "created_at": now, "updated_at": now})
+        except AlreadyExists:
+            pass
+        snapshot = session_ref.get()
+        return (snapshot.to_dict() or {}).get("owner_id") if snapshot.exists else None
 
     def update_session_context(
         self,

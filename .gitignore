@@ -8,3 +8,4 @@ venv/
 local-documents/
 *.pdf
 *.jsonl
+eval/.cache/

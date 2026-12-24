@@ -30,6 +30,7 @@ class FakeFirestoreService:
         file_name: str,
         gcs_uri: str,
         status: str = "uploaded",
+        **extra_fields: str,
     ) -> dict[str, str]:
         record = {
             "document_id": document_id,
@@ -37,6 +38,7 @@ class FakeFirestoreService:
             "gcs_uri": gcs_uri,
             "status": status,
             "created_at": "2026-04-29T00:00:00+00:00",
+            **extra_fields,
         }
         self.records[document_id] = record
         return record

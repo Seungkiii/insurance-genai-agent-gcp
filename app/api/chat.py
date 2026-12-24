@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.agents.dependencies import WorkflowDependencies
 from app.agents.graph import run_workflow
 from app.core.config import Settings, get_settings
+from app.core.exceptions import ModelServiceError
 from app.core.logging import get_logger
+from app.core.security import Principal, authorize_session, get_current_principal
 from app.mcp_server.tools.design_condition_tool import DesignConditionTool
 from app.mcp_server.tools.policy_search_tool import PolicySearchTool
 from app.mcp_server.tools.product_recommend_tool import ProductRecommendTool
@@ -18,6 +20,7 @@ from app.rag.generator import GeminiAnswerGenerator
 from app.rag.search_profiles import classify_search_profile
 from app.schemas.chat_schema import ChatRequest, ChatResponse
 from app.services.document_context_service import resolve_document_scope
+from app.services import local_backend
 from app.services.firestore_service import FirestoreService, GCPFirestoreService
 from app.services.gcp_storage_service import GCPStorageService, StorageService
 from app.services.vertex_ai_service import VertexAIEmbeddingService, VertexAIGenerationService
@@ -28,8 +31,20 @@ logger = get_logger("app.api.chat")
 GUARDRAIL_DISCLAIMER = "보험금 지급 여부는 실제 약관, 심사 기준, 사고 사실관계 확인 이후 최종 판단됩니다."
 
 
+def require_local_settings(settings: Settings) -> None:
+    """BACKEND=local: answer 503 naming what is missing, as the GCP getters do."""
+    if settings.missing_required_settings:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Local backend settings are not configured: {', '.join(settings.missing_required_settings)}",
+        )
+
+
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
     """Return the storage service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPStorageService(settings.gcs_bucket_name or "", client=local_backend.storage_client(settings.local_data_dir))
     if not settings.gcs_bucket_name:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -40,6 +55,9 @@ def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageSe
 
 def get_firestore_service(settings: Settings = Depends(get_settings)) -> FirestoreService:
     """Return the Firestore service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPFirestoreService(database="local", client=local_backend.firestore_client(settings.local_data_dir))
     if not settings.firestore_database:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -50,6 +68,9 @@ def get_firestore_service(settings: Settings = Depends(get_settings)) -> Firesto
 
 def get_query_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
     """Return the query embedding implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return local_backend.OpenAICompatibleEmbeddingService(settings.openai_base_url or "", settings.embedding_model_name or "")
     if not (
         settings.vertex_ai_project_id
         and settings.effective_embedding_location
@@ -70,6 +91,11 @@ def get_query_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
 
 def get_answer_generator(settings: Settings = Depends(get_settings)) -> GeminiAnswerGenerator:
     """Return the Gemini answer generator."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GeminiAnswerGenerator(
+            local_backend.OpenAICompatibleGenerationService(settings.openai_base_url or "", settings.generation_model_name or "")
+        )
     if not (
         settings.vertex_ai_project_id
         and settings.effective_generation_location
@@ -118,8 +144,10 @@ def get_workflow_dependencies(
 def chat(
     request: ChatRequest,
     workflow_dependencies: WorkflowDependencies = Depends(get_workflow_dependencies),
+    principal: Principal = Depends(get_current_principal),
 ) -> ChatResponse:
     """Answer a question using the LangGraph-style workflow agent."""
+    authorize_session(workflow_dependencies.firestore_service, request.session_id, principal, claim=True)
     resolved_scope = resolve_document_scope(
         session_id=request.session_id,
         firestore_service=workflow_dependencies.firestore_service,
@@ -212,29 +240,36 @@ def chat(
             extra={"session_id": request.session_id, "error": str(exc)},
         )
 
-    result = run_workflow(
-        {
-            "session_id": request.session_id,
-            "user_query": request.question,
-            "raw_request_document_ids": request.document_ids or [],
-            "document_ids": resolved_scope.document_ids,
-            "selected_document_ids": resolved_scope.selected_document_ids,
-            "selected_product_names": resolved_scope.selected_product_names,
-            "search_scope": resolved_scope.search_scope,
-            "search_scope_label": resolved_scope.search_scope_label,
-            "resolved_document_ids": resolved_scope.document_ids,
-            "resolved_document_names": resolved_scope.selected_product_names,
-            "invalid_document_ids": resolved_scope.invalid_document_ids,
-            "product_type_hint": _infer_product_type_hint(
-                workflow_dependencies.firestore_service,
-                resolved_scope.document_ids,
-            ),
-            "top_k": request.top_k if request.top_k is not None else 5,
-            "top_k_per_document": request.top_k_per_document if request.top_k_per_document is not None else 3,
-            "started_at": time.perf_counter(),
-        },
-        workflow_dependencies,
-    )
+    try:
+        result = run_workflow(
+            {
+                "session_id": request.session_id,
+                "user_query": request.question,
+                "raw_request_document_ids": request.document_ids or [],
+                "document_ids": resolved_scope.document_ids,
+                "selected_document_ids": resolved_scope.selected_document_ids,
+                "selected_product_names": resolved_scope.selected_product_names,
+                "search_scope": resolved_scope.search_scope,
+                "search_scope_label": resolved_scope.search_scope_label,
+                "resolved_document_ids": resolved_scope.document_ids,
+                "resolved_document_names": resolved_scope.selected_product_names,
+                "invalid_document_ids": resolved_scope.invalid_document_ids,
+                "product_type_hint": _infer_product_type_hint(
+                    workflow_dependencies.firestore_service,
+                    resolved_scope.document_ids,
+                ),
+                "top_k": request.top_k if request.top_k is not None else 5,
+                "top_k_per_document": request.top_k_per_document if request.top_k_per_document is not None else 3,
+                "started_at": time.perf_counter(),
+            },
+            workflow_dependencies,
+        )
+    except ModelServiceError as exc:  # a model server down: say so instead of an unhandled 500
+        logger.warning("chat_model_unavailable", extra={"session_id": request.session_id, "error": str(exc)})
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="답변 모델에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        ) from exc
     if resolved_scope.invalid_document_ids or request.document_ids or request.search_scope:
         result.setdefault("tool_trace", [])
         result["tool_trace"].append(

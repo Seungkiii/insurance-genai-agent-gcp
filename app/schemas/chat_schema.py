@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from pydantic import AliasChoices, BaseModel, Field
 
+# session ids become Firestore document paths: no "/" (nested paths), bounded length
+SESSION_ID_PATTERN = r"^[A-Za-z0-9_-]{1,128}$"
+
 
 class ChatRequest(BaseModel):
     """Incoming chat request payload."""
 
     question: str = Field(..., min_length=1, validation_alias=AliasChoices("question", "query"))
-    session_id: str
+    session_id: str = Field(..., pattern=SESSION_ID_PATTERN)
     document_ids: list[str] | None = None
     search_scope: str | None = Field(default=None, pattern="^(selected|all)$")
     top_k: int | None = Field(default=None, ge=1, le=20)
