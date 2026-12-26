@@ -111,14 +111,12 @@ class PolicySearchTool(BaseTool):
         result_sets = []
         embedding_record_count = 0
         for search_profile, expanded_query in zip(search_profiles, expanded_queries, strict=False):
-            # 확장어(4~8개)를 붙여 임베딩하면 짧은 질문의 뜻이 묻혀 일반 용어가 많은 문서로 쏠린다(문서 24종에서 정답 문서 54%→95%).
-            # 확장 질의는 trace 에만 남기고 검색은 원 질문으로 한다
-            query_embedding = self.embedder.embed_texts([query])[0]
+            query_embedding = self.embedder.embed_texts([expanded_query])[0]
             retrieval_output = retriever.retrieve(
                 query_embedding,
                 [str(record["document_id"]) for record in candidate_documents],
                 top_k=top_k,
-                question=query,
+                question=expanded_query,
                 search_profile=search_profile,
                 top_k_per_document=2 if search_profile.name == "product_comparison" else top_k_per_document,
             )

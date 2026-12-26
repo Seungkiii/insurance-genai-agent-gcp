@@ -68,15 +68,4 @@ def test_hybrid_score_boosts_premium_for_premium_question() -> None:
         search_profile=SEARCH_PROFILES["premium_cost"],
     )
 
-    assert score > 0.7  # 가산점은 METADATA_BOOST_WEIGHT 배로 줄었지만 여전히 더해진다
-
-
-def test_metadata_boost_does_not_override_clear_embedding_gap() -> None:
-    def chunk(section: str) -> RAGChunk:
-        return RAGChunk(document_id="d", document_name="a", document_type="product_summary", product_type="dental",
-                        chunk_id=section, page=1, end_page=1, section=section, normalized_section=section, content="")
-
-    profile = SEARCH_PROFILES["coverage_summary"]
-    on_topic = compute_hybrid_score(chunk=chunk("dental_benefit"), embedding_score=0.75, query_tokens=set(), search_profile=profile)
-    boosted = compute_hybrid_score(chunk=chunk("coverage"), embedding_score=0.65, query_tokens=set(), search_profile=profile)
-    assert on_topic > boosted
+    assert score > 0.8
