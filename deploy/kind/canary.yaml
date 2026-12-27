@@ -1,0 +1,35 @@
+# One pod of the new IMAGE. It joins the user Service `app` (label app=insurance) and has its own Service so the
+# promotion check talks to it alone. canary.sh deletes it after promoting or rolling back.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: app-canary, namespace: insurance }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: insurance, track: canary } }
+  template:
+    metadata: { labels: { app: insurance, track: canary } }
+    spec:
+      containers:
+        - name: app
+          image: IMAGE
+          imagePullPolicy: Never
+          env:
+            - { name: PORT, value: "8080" }
+            - { name: ENVIRONMENT, value: local }
+            - { name: AUTH_MODE, value: disabled }
+            - { name: BACKEND, value: local }
+            - { name: LOCAL_DATA_DIR, value: /data }
+            - { name: GCS_BUCKET_NAME, value: local }
+            - { name: OPENAI_BASE_URL, value: http://models }
+            - { name: EMBEDDING_MODEL_NAME, value: qwen3-embedding-0.6b-q8_0 }
+            - { name: GENERATION_MODEL_NAME, value: qwen2.5-0.5b-instruct }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /ready, port: 8080 }, periodSeconds: 3 }
+          resources: { requests: { memory: 256Mi, cpu: 100m }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: app-canary, namespace: insurance }
+spec: { selector: { app: insurance, track: canary }, ports: [{ port: 8080 }] }

@@ -13,6 +13,8 @@ from app.rag.search_profiles import SEARCH_PROFILES, SearchProfile, build_expand
 from app.services.firestore_service import FirestoreService
 from app.services.gcp_storage_service import StorageService
 
+from app.core.exceptions import ToolExecutionError
+
 from .base import BaseTool
 
 
@@ -62,9 +64,9 @@ class PolicySearchTool(BaseTool):
         """Execute metadata-aware policy retrieval."""
         query = str(payload.get("query", "")).strip()
         if not query:
-            raise ValueError("The 'query' field is required.")
+            raise ToolExecutionError("The 'query' field is required.")
         if self.storage_service is None or self.embedder is None or self.firestore_service is None or not self.bucket_name:
-            raise RuntimeError("PolicySearchTool is not configured with storage, embedder, firestore, and bucket_name.")
+            raise ToolExecutionError("PolicySearchTool is not configured with storage, embedder, firestore, and bucket_name.")
 
         top_k = int(payload.get("top_k", 5))
         top_k_per_document = int(payload.get("top_k_per_document", 3))
@@ -78,7 +80,7 @@ class PolicySearchTool(BaseTool):
 
         candidate_documents = self._resolve_documents(requested_document_ids, requested_product_type)
         if not candidate_documents:
-            raise ValueError("No indexed documents matched the requested scope.")
+            raise ToolExecutionError("No indexed documents matched the requested scope.")
 
         product_types = [str(record.get("product_type", "unknown")) for record in candidate_documents]
         search_profiles = (
@@ -109,12 +111,14 @@ class PolicySearchTool(BaseTool):
         result_sets = []
         embedding_record_count = 0
         for search_profile, expanded_query in zip(search_profiles, expanded_queries, strict=False):
-            query_embedding = self.embedder.embed_texts([expanded_query])[0]
+            # 확장어(4~8개)를 붙여 임베딩하면 짧은 질문의 뜻이 묻혀 일반 용어가 많은 문서로 쏠린다(문서 24종에서 정답 문서 54%→95%).
+            # 확장 질의는 trace 에만 남기고 검색은 원 질문으로 한다
+            query_embedding = self.embedder.embed_texts([query])[0]
             retrieval_output = retriever.retrieve(
                 query_embedding,
                 [str(record["document_id"]) for record in candidate_documents],
                 top_k=top_k,
-                question=expanded_query,
+                question=query,
                 search_profile=search_profile,
                 top_k_per_document=2 if search_profile.name == "product_comparison" else top_k_per_document,
             )

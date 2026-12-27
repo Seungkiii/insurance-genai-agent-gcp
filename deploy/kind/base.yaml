@@ -1,0 +1,130 @@
+# What stays between releases: the two model servers, the router in front of them, and the stable app.
+# IMAGE is replaced by up.sh / canary.sh. Model files come from the node's /models (kind-config extraMounts).
+apiVersion: v1
+kind: Namespace
+metadata: { name: insurance }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: models-router, namespace: insurance }
+data:
+  default.conf: |
+    server {
+        listen 80;
+        proxy_read_timeout 300s;
+        proxy_connect_timeout 5s;
+        location /v1/embeddings { proxy_pass http://embedder:8080; }
+        location / { proxy_pass http://generator:8080; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: embedder, namespace: insurance }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: embedder } }
+  template:
+    metadata: { labels: { app: embedder } }
+    spec:
+      containers:
+        - name: llama
+          image: insurance/llama.cpp:b11718  # up.sh tags it from the CI gate's digest (4b7be037…)
+          imagePullPolicy: Never
+          args: ["-m", "/models/embed.gguf", "--embedding", "--pooling", "last", "-c", "8192", "-b", "2048", "-ub", "2048",
+                 "--parallel", "4", "--host", "0.0.0.0", "--port", "8080"]
+          ports: [{ containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, periodSeconds: 2, failureThreshold: 90 }
+          resources: { requests: { memory: 1Gi, cpu: 500m }, limits: { memory: 2Gi } }
+          volumeMounts: [{ name: models, mountPath: /models, readOnly: true }]
+      volumes: [{ name: models, hostPath: { path: /models, type: Directory } }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: generator, namespace: insurance }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: generator } }
+  template:
+    metadata: { labels: { app: generator } }
+    spec:
+      containers:
+        - name: llama
+          image: insurance/llama.cpp:b11718  # up.sh tags it from the CI gate's digest (4b7be037…)
+          imagePullPolicy: Never
+          args: ["-m", "/models/chat.gguf", "-c", "8192", "--parallel", "2", "--host", "0.0.0.0", "--port", "8080"]
+          ports: [{ containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, periodSeconds: 2, failureThreshold: 90 }
+          resources: { requests: { memory: 1Gi, cpu: 500m }, limits: { memory: 2Gi } }
+          volumeMounts: [{ name: models, mountPath: /models, readOnly: true }]
+      volumes: [{ name: models, hostPath: { path: /models, type: Directory } }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: models, namespace: insurance }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: models } }
+  template:
+    metadata: { labels: { app: models } }
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.30.6-alpine
+          ports: [{ containerPort: 80 }]
+          volumeMounts: [{ name: conf, mountPath: /etc/nginx/conf.d }]
+      volumes: [{ name: conf, configMap: { name: models-router } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: embedder, namespace: insurance }
+spec: { selector: { app: embedder }, ports: [{ port: 8080 }] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: generator, namespace: insurance }
+spec: { selector: { app: generator }, ports: [{ port: 8080 }] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: models, namespace: insurance }
+spec: { selector: { app: models }, ports: [{ port: 80 }] }
+---
+# user traffic: every pod labelled app=insurance, stable and canary alike (2 stable : 1 canary while a canary runs)
+apiVersion: v1
+kind: Service
+metadata: { name: app, namespace: insurance }
+spec:
+  type: NodePort
+  selector: { app: insurance }
+  ports: [{ port: 8080, nodePort: 30080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: app, namespace: insurance }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: insurance, track: stable } }
+  template:
+    metadata: { labels: { app: insurance, track: stable } }
+    spec:
+      containers:
+        - name: app
+          image: IMAGE
+          imagePullPolicy: Never  # loaded with `kind load`, never pulled
+          env:  # same as canary.yaml
+            - { name: PORT, value: "8080" }
+            # shortcut: auth off and per-pod records (BACKEND=local on emptyDir); a session can land on another pod.
+            # Fine for a rehearsal of the release flow; a real deployment needs Keycloak and a shared store
+            - { name: ENVIRONMENT, value: local }
+            - { name: AUTH_MODE, value: disabled }
+            - { name: BACKEND, value: local }
+            - { name: LOCAL_DATA_DIR, value: /data }
+            - { name: GCS_BUCKET_NAME, value: local }
+            - { name: OPENAI_BASE_URL, value: http://models }
+            - { name: EMBEDDING_MODEL_NAME, value: qwen3-embedding-0.6b-q8_0 }
+            - { name: GENERATION_MODEL_NAME, value: qwen2.5-0.5b-instruct }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /ready, port: 8080 }, periodSeconds: 3 }
+          resources: { requests: { memory: 256Mi, cpu: 100m }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes: [{ name: data, emptyDir: {} }]

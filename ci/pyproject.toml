@@ -1,0 +1,12 @@
+[project]
+name = "insurance-ci"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["dagger-io"]
+
+[build-system]
+requires = ["uv_build>=0.8.4,<0.12.0"]  # same as ci/sdk: the SDK runtime's uv (0.10) then builds it itself, no index needed
+build-backend = "uv_build"
+
+[tool.uv.sources]
+dagger-io = { path = "sdk", editable = true }

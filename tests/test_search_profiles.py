@@ -23,3 +23,7 @@ def test_search_profile_definition_contains_section_preferences() -> None:
     profile = SEARCH_PROFILES["premium_cost"]
     assert "premium" in profile.positive_sections
     assert "coverage" in profile.negative_sections
+
+
+def test_search_profile_does_not_read_bojanghae_as_accident() -> None:
+    assert classify_search_profile("스케일링도 보장해?").name != "accident_coverage"

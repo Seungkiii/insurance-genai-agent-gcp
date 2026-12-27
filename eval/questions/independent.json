@@ -1,0 +1,202 @@
+[
+  {
+    "doc": "home_fire_insurance",
+    "question": "화재보험 들었는데 불나서 집에 못 있으면 다른 데서 지내는 비용도 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "home_fire_insurance",
+    "question": "1층을 가게로 쓰는 집도 가입돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "home_fire_insurance",
+    "question": "목조주택이면 보험료 더 비싸?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "auto_insurance",
+    "question": "자동차보험 긴급출동 1년에 몇 번까지 공짜야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "auto_insurance",
+    "question": "차를 1년에 5천 키로도 안 타는데 할인 있어?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "pet_insurance",
+    "question": "펫보험 고양이도 가입돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "pet_insurance",
+    "question": "슬개골 탈구도 보장해?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "pet_insurance",
+    "question": "강아지 병원 통원비는 하루에 얼마까지 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "pet_owner_safety",
+    "question": "반려인 안심보험에서 우리 개가 사람 물면 얼마까지 물어줘?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "pet_owner_safety",
+    "question": "내가 입원하면 강아지 맡기는 비용도 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "pet_owner_safety",
+    "question": "반려인 안심보험 개 세 마리 등록하면 한 달에 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "daily_liability",
+    "question": "친구한테 빌린 물건 망가뜨려도 보상돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "daily_liability",
+    "question": "일상생활배상책임 누수로 아랫집에 물 새면 자기부담금 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "daily_liability",
+    "question": "가족형으로 하면 한 달에 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "bicycle_insurance",
+    "question": "자전거보험 남 다치게 하면 배상 한도 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "bicycle_insurance",
+    "question": "전동킥보드 타다 사고 나도 돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "phone_damage",
+    "question": "액정만 깨져도 보상 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "phone_damage",
+    "question": "사설 수리점에서 고쳐도 청구돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "phone_damage",
+    "question": "휴대폰보험은 몇 번까지 청구할 수 있어?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "legal_expense",
+    "question": "법률비용보험 민사소송 2심까지 가면 변호사비 얼마 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "legal_expense",
+    "question": "이혼 소송 변호사비도 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "jeonse_deposit_return",
+    "question": "보증금 6억짜리 빌라도 가입돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "jeonse_deposit_return",
+    "question": "전세보증금반환보험 아파트 보증금 3억에 2년 계약이면 보험료 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "jeonse_deposit_return",
+    "question": "계약 끝났는데 집주인이 돈을 안 주면 언제 받을 수 있어?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "funeral_prep",
+    "question": "상조보험 가입하고 1년 만에 병으로 돌아가시면 얼마 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "funeral_prep",
+    "question": "사망보험금 청구하면 며칠 만에 받아?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "senior_indemnity",
+    "question": "노후실손 통원은 한 번에 얼마까지 돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "senior_indemnity",
+    "question": "2년 동안 보험금 안 받으면 할인돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "preexisting_indemnity",
+    "question": "당뇨약 먹고 있는데 가입할 수 있어?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "preexisting_indemnity",
+    "question": "유병자실손은 약값도 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "preexisting_indemnity",
+    "question": "유병자실손 통원은 1년에 몇 번까지 돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "caregiver_support",
+    "question": "간병인 안 부르고 돈으로 받으면 하루에 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "caregiver_support",
+    "question": "치매로 입원해도 바로 보장돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "disease_surgery",
+    "question": "질병수술비보험 5종 수술 받으면 얼마 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "disease_surgery",
+    "question": "백내장 수술은 얼마 받을 수 있어?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "comprehensive_health_30",
+    "question": "갑상선암은 진단비가 얼마야?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "comprehensive_health_30",
+    "question": "종합건강보험 입원하면 첫날부터 돈 나와?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "comprehensive_health_30",
+    "question": "80세 넘어서 죽으면 사망보험금이 줄어?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "single_household_life",
+    "question": "문 앞에 둔 택배 도둑맞으면 보상돼?",
+    "expected_profile": "general_policy_qa"
+  },
+  {
+    "doc": "single_household_life",
+    "question": "1인가구 보험 문 잠겨서 열쇠공 부르면 나와?",
+    "expected_profile": "general_policy_qa"
+  }
+]

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import logging
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 from collections import Counter
@@ -10,7 +11,9 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
+from app.api.chat import require_local_settings
 from app.core.config import Settings, get_settings
+from app.core.security import require_role
 from app.rag.chunker import chunk_document
 from app.rag.embedder import DummyEmbedder, Embedder, VertexAIEmbedder
 from app.rag.index_store import IndexStore
@@ -23,15 +26,27 @@ from app.schemas.document_schema import (
     DocumentUploadResponse,
 )
 from app.services.document_context_service import derive_product_name
+from app.services import local_backend
 from app.services.firestore_service import FirestoreService, GCPFirestoreService
 from app.services.gcp_storage_service import GCPStorageService, StorageService
 from app.services.vertex_ai_service import VertexAIEmbeddingService
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+
+def safe_file_name(file_name: str) -> str:
+    """Reduce a client-supplied file name to its last path component, so it can never leave a directory."""
+    name = PurePosixPath(file_name.replace("\\", "/")).name
+    return name if name not in ("", ".", "..") else "document.pdf"
 
 
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
     """Return the storage service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPStorageService(settings.gcs_bucket_name or "", client=local_backend.storage_client(settings.local_data_dir))
     if not settings.gcs_bucket_name:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -42,6 +57,9 @@ def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageSe
 
 def get_firestore_service(settings: Settings = Depends(get_settings)) -> FirestoreService:
     """Return the Firestore service implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return GCPFirestoreService(database="local", client=local_backend.firestore_client(settings.local_data_dir))
     if not settings.firestore_database:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -52,6 +70,9 @@ def get_firestore_service(settings: Settings = Depends(get_settings)) -> Firesto
 
 def get_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
     """Return the embedding implementation."""
+    if settings.backend == "local":
+        require_local_settings(settings)
+        return local_backend.OpenAICompatibleEmbeddingService(settings.openai_base_url or "", settings.embedding_model_name or "")
     if (
         settings.vertex_ai_project_id
         and settings.effective_embedding_location
@@ -66,7 +87,7 @@ def get_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
     return DummyEmbedder()
 
 
-@router.post("/documents/upload", response_model=DocumentUploadResponse)
+@router.post("/documents/upload", response_model=DocumentUploadResponse, dependencies=[Depends(require_role("uploader"))])
 async def upload_document(
     file: UploadFile = File(...),
     storage_service: StorageService = Depends(get_storage_service),
@@ -80,14 +101,14 @@ async def upload_document(
         )
 
     document_id = str(uuid4())
+    file_name_only = safe_file_name(file.filename)
     content = await file.read()
     gcs_uri = storage_service.upload_document(
         document_id=document_id,
-        file_name=file.filename,
+        file_name=file_name_only,
         content=content,
         content_type=file.content_type or "application/pdf",
     )
-    file_name_only = file.filename or ""
     record = firestore_service.create_document(
         document_id=document_id,
         file_name=file_name_only,
@@ -136,7 +157,11 @@ def get_document(
     return DocumentRecord(**record)
 
 
-@router.post("/documents/{document_id}/index", response_model=DocumentIndexResponse)
+@router.post(
+    "/documents/{document_id}/index",
+    response_model=DocumentIndexResponse,
+    dependencies=[Depends(require_role("uploader"))],
+)
 def index_document(
     document_id: str,
     firestore_service: FirestoreService = Depends(get_firestore_service),
@@ -153,7 +178,7 @@ def index_document(
     try:
         pdf_bytes = storage_service.download_bytes(record["gcs_uri"])
         with TemporaryDirectory() as temp_dir:
-            pdf_path = Path(temp_dir) / record["file_name"]
+            pdf_path = Path(temp_dir) / safe_file_name(record["file_name"])
             pdf_path.write_bytes(pdf_bytes)
 
             parser = PDFDocumentParser()
@@ -191,10 +216,11 @@ def index_document(
             normalized_section_counts=normalized_section_counts,
         )
     except Exception as exc:  # noqa: BLE001
+        logger.exception("document_indexing_failed", extra={"document_id": document_id})
         firestore_service.update_document_status(
             document_id,
             "failed",
-            error_message=str(exc),
+            error_message="indexing_failed",
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

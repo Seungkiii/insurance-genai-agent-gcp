@@ -1,9 +1,7 @@
 name: Deploy Cloud Run
 
+# Manual only: the app refuses to start without KEYCLOAK_ISSUER and KEYCLOAK_AUDIENCE, which this workflow does not set yet.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 env:

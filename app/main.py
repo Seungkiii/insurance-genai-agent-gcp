@@ -7,12 +7,13 @@ import platform
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api import admin, chat, demo, documents, feedback, health, sessions
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
+from app.core.security import check_auth_settings, get_current_principal, require_role
 
 
 logger = get_logger("app.main")
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     settings: Settings = get_settings()
     configure_logging(settings)
+    check_auth_settings(settings)
 
     app = FastAPI(
         title=settings.app_name,
@@ -61,11 +63,12 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router, tags=["health"])
     app.include_router(health.router, prefix="/api/v1", tags=["health"])
-    app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
-    app.include_router(documents.router, prefix="/api/v1", tags=["documents"])
-    app.include_router(sessions.router, prefix="/api/v1", tags=["sessions"])
-    app.include_router(feedback.router, prefix="/api/v1", tags=["feedback"])
-    app.include_router(admin.router, prefix="/api/v1", tags=["admin"])
+    authenticated = [Depends(get_current_principal)]
+    app.include_router(chat.router, prefix="/api/v1", tags=["chat"], dependencies=authenticated)
+    app.include_router(documents.router, prefix="/api/v1", tags=["documents"], dependencies=authenticated)
+    app.include_router(sessions.router, prefix="/api/v1", tags=["sessions"], dependencies=authenticated)
+    app.include_router(feedback.router, prefix="/api/v1", tags=["feedback"], dependencies=authenticated)
+    app.include_router(admin.router, prefix="/api/v1", tags=["admin"], dependencies=[Depends(require_role("admin"))])
     app.include_router(demo.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

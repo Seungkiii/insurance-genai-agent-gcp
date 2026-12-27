@@ -1,4 +1,5 @@
 const SESSION_STATE_STORAGE_KEY = "insurance-genai-demo-session-state";
+const SESSION_ID_FORMAT = /^demo-session-[0-9a-f]{32}$/;
 const demoStateUtils = window.DemoStateUtils || {};
 const normalizeSelectedDocumentIds =
   demoStateUtils.normalizeSelectedDocumentIds || ((input) => (Array.isArray(input) ? input : []));
@@ -47,6 +48,7 @@ const state = {
 initialize();
 
 async function initialize() {
+  await demoAuth.ready;
   restoreSessionState();
   updateSessionLabel();
   attachEventListeners();
@@ -63,7 +65,8 @@ async function initialize() {
 
 function restoreSessionState() {
   const stored = readStoredSessionState();
-  state.sessionId = stored.session_id || createSessionId();
+  // timestamp ids from older builds were guessable; anyone holding a session id can read that session
+  state.sessionId = SESSION_ID_FORMAT.test(stored.session_id || "") ? stored.session_id : createSessionId();
   state.selectedDocumentIds = normalizeSelectedDocumentIds(stored.selectedDocumentIds);
   state.searchScope = stored.searchScope === "selected" ? "selected" : "all";
   persistSessionState();
@@ -121,7 +124,7 @@ function attachEventListeners() {
 
 async function loadAvailableDocuments() {
   try {
-    const response = await fetch("/api/v1/documents");
+    const response = await demoAuth.fetch("/api/v1/documents");
     if (!response.ok) {
       throw new Error(await safeReadError(response));
     }
@@ -135,7 +138,7 @@ async function loadAvailableDocuments() {
 
 async function loadSessionDocumentSelection() {
   try {
-    const response = await fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`);
+    const response = await demoAuth.fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`);
     if (!response.ok) {
       throw new Error(await safeReadError(response));
     }
@@ -157,7 +160,16 @@ async function loadSessionMessages() {
   hideError();
 
   try {
-    const response = await fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/messages`);
+    const response = await demoAuth.fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/messages`);
+    if (response.status === 404) {
+      // the stored session belongs to someone else (another login in this browser): start a fresh one
+      state.sessionId = createSessionId();
+      state.chatMessages = [];
+      persistSessionState();
+      updateSessionLabel();
+      renderMessageHistory();
+      return;
+    }
     if (!response.ok) {
       throw new Error(await safeReadError(response));
     }
@@ -262,7 +274,7 @@ function renderProductList() {
 
 async function persistSessionDocumentSelection() {
   try {
-    const response = await fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`, {
+    const response = await demoAuth.fetch(`/api/v1/sessions/${encodeURIComponent(state.sessionId)}/documents`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -320,7 +332,7 @@ async function submitQuestion() {
       topKPerDocument: Number(topKPerDocumentInput.value || 3),
     });
 
-    const response = await fetch("/api/v1/chat", {
+    const response = await demoAuth.fetch("/api/v1/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -748,7 +760,8 @@ function setSubmitting(submitting) {
 }
 
 function createSessionId() {
-  return `demo-session-${Date.now()}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `demo-session-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function scrollToLatest() {

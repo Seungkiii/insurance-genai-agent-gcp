@@ -7,6 +7,8 @@ from typing import Any
 
 from app.services.firestore_service import FirestoreService
 
+from app.core.exceptions import ToolExecutionError
+
 from .base import BaseTool
 from .policy_search_tool import PolicySearchTool
 
@@ -74,7 +76,7 @@ class ProductRecommendTool(BaseTool):
         query = str(payload.get("query", "")).strip()
         session_id = str(payload.get("session_id", "")).strip()
         if not query or not session_id:
-            raise ValueError("Both 'query' and 'session_id' are required.")
+            raise ToolExecutionError("Both 'query' and 'session_id' are required.")
         mode = str(payload.get("mode") or ("single_product" if payload.get("document_ids") else "multi_product"))
         if mode == "multi_product":
             return self._execute_multi_product_mode(payload, trace_summary, query=query, session_id=session_id)
@@ -100,7 +102,7 @@ class ProductRecommendTool(BaseTool):
         )
         trace_summary.append(f"policy_search_status={policy_result['status']}")
         if policy_result["status"] != "success":
-            raise RuntimeError(policy_result.get("error") or "policy_search_tool failed.")
+            raise ToolExecutionError(policy_result.get("error") or "policy_search_tool failed.")
 
         search_output = policy_result["output"] or {}
         product_type = str(search_output.get("product_type") or "unknown")
@@ -154,7 +156,7 @@ class ProductRecommendTool(BaseTool):
     ) -> dict[str, Any]:
         """Build multi-product recommendations from indexed document metadata and RAG evidence."""
         if self.firestore_service is None:
-            raise RuntimeError("ProductRecommendTool requires Firestore access for multi-product recommendations.")
+            raise ToolExecutionError("ProductRecommendTool requires Firestore access for multi-product recommendations.")
 
         customer_profile = payload.get("customer_profile", {})
         risk_needs = [str(item) for item in payload.get("risk_needs", []) if str(item).strip()]
@@ -162,7 +164,7 @@ class ProductRecommendTool(BaseTool):
         candidate_documents = self._resolve_candidate_documents(requested_document_ids, risk_needs)
         trace_summary.append(f"candidate_document_count={len(candidate_documents)}")
         if not candidate_documents:
-            raise ValueError("No indexed documents matched the recommendation scope.")
+            raise ToolExecutionError("No indexed documents matched the recommendation scope.")
 
         recommended_products: list[dict[str, Any]] = []
         all_citations: list[dict[str, Any]] = []

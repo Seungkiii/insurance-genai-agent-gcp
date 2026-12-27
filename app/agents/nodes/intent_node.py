@@ -14,6 +14,10 @@ def run_intent_node(state: AgentState) -> AgentState:
     return updated
 
 
+# 잡담·메타 질문. 이것만 general(템플릿 답)로 두고 나머지는 문서 검색으로 보낸다
+SMALL_TALK_TOKENS = ("안녕", "고마", "감사", "누구야", "뭘 할 수", "뭐 할 수", "도움말", "반가")
+
+
 def classify_intent(query: str, *, document_ids: list[str] | None = None) -> IntentType:
     """Classify the broad user intent."""
     lowered = query.lower()
@@ -43,5 +47,8 @@ def classify_intent(query: str, *, document_ids: list[str] | None = None) -> Int
     if any(token in query for token in ("요약", "정리", "한눈에")):
         return "summary"
     if asks_policy_detail:
+        return "policy_qa"
+    # 보험 단어 목록으로 통과시키면 "실란트·스쿨존"처럼 목록에 없는 상품 용어가 막힌다 → 잡담이 아닐 때는 일단 검색
+    if not any(token in query for token in SMALL_TALK_TOKENS):
         return "policy_qa"
     return "general"
